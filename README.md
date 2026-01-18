@@ -16,7 +16,7 @@ Dự án bao gồm:
 1. **Python 3.8+** (cho backend)
 2. **Node.js 18+ và npm** (cho frontend)
 3. **Docker** (để chạy MSSQL Server) hoặc MSSQL Server đã cài đặt
-4. **Git** (để clone repository)
+4. **Git** (để clone repository
 
 ---
 
