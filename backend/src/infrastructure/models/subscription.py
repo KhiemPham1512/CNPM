@@ -1,10 +1,13 @@
-from sqlalchemy import Column, String, Integer, DateTime, ForeignKey
+from sqlalchemy import Column, String, Integer, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from infrastructure.databases.base import Base
 
 
 class Subscription(Base):
     __tablename__ = 'subscription'
+    __table_args__ = (
+        UniqueConstraint('user_id', 'syllabus_id', name='uq_subscription_user_syllabus'),
+    )
 
     sub_id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('user.user_id'), nullable=False)

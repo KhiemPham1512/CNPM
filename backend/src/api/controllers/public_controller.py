@@ -234,7 +234,7 @@ def subscribe_syllabus(syllabus_id: int) -> Tuple[Response, int]:
         ).first()
         
         if existing:
-            return error_response('Already subscribed to this syllabus', 400)
+            return error_response('Already subscribed to this syllabus', 409)
         
         # Create subscription
         subscription = Subscription(
@@ -253,9 +253,10 @@ def subscribe_syllabus(syllabus_id: int) -> Tuple[Response, int]:
             },
             message='Subscribed successfully'
         )
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
-        return error_response('Subscription already exists', 400)
+        # Once DB constraint exists, duplicates should be enforced here (race-free).
+        return error_response('Subscription already exists', 409)
     except Exception as e:
         db.rollback()
         logger.exception(f"Error subscribing to syllabus {syllabus_id}: {e}")
