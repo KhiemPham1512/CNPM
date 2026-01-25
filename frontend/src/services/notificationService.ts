@@ -1,56 +1,84 @@
 import { Notification } from '../types'
-import { storage, STORAGE_KEYS } from '../utils/storage'
+import { apiClient } from './apiClient'
+
+type BackendNotification = {
+  noti_id: number
+  user_id: number
+  type: string
+  title: string
+  body: string
+  ref_entity?: string | null
+  ref_id?: string | null
+  is_read: boolean
+  created_at: string
+}
+
+function mapBackendType(_type: string): Notification['type'] {
+  // Backend currently uses types like "WORKFLOW". Keep UI stable.
+  return 'info'
+}
+
+function mapNotification(n: BackendNotification): Notification {
+  return {
+    id: n.noti_id,
+    userId: n.user_id,
+    title: n.title,
+    content: n.body,
+    type: mapBackendType(n.type),
+    read: n.is_read,
+    createdAt: n.created_at,
+  }
+}
 
 class NotificationService {
-  private notifications: Notification[] = []
-
-  constructor() {
-    const stored = storage.get<Notification[]>(STORAGE_KEYS.NOTIFICATIONS)
-    if (stored) {
-      this.notifications = stored
-    }
-  }
-
-  private save(): void {
-    storage.set(STORAGE_KEYS.NOTIFICATIONS, this.notifications)
-  }
-
   async list(userId?: number): Promise<Notification[]> {
-    let results = [...this.notifications]
-    if (userId) {
-      results = results.filter(n => !n.userId || n.userId === userId)
+    // Backend is user-scoped (JWT). userId kept for backward compatibility.
+    void userId
+    try {
+      const resp = await apiClient.get<BackendNotification[]>(
+        '/notifications?limit=200&offset=0'
+      )
+      const rows = (resp.data || []).map(mapNotification)
+      return rows.sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+    } catch (e) {
+      console.error('[notificationService] list failed:', e)
+      return []
     }
-    return Promise.resolve(results.sort((a, b) => 
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    ))
   }
 
   async markAsRead(id: number): Promise<void> {
-    const notification = this.notifications.find(n => n.id === id)
-    if (notification) {
-      notification.read = true
-      this.save()
+    try {
+      await apiClient.post('/notifications/read', { noti_ids: [id] })
+    } catch (e) {
+      console.error('[notificationService] markAsRead failed:', e)
     }
-    return Promise.resolve()
   }
 
   async markAllAsRead(userId?: number): Promise<void> {
-    this.notifications.forEach(n => {
-      if (!userId || !n.userId || n.userId === userId) {
-        n.read = true
-      }
-    })
-    this.save()
-    return Promise.resolve()
+    void userId
+    try {
+      const current = await this.list()
+      const unreadIds = current.filter(n => !n.read).map(n => n.id)
+      if (unreadIds.length === 0) return
+      await apiClient.post('/notifications/read', { noti_ids: unreadIds })
+    } catch (e) {
+      console.error('[notificationService] markAllAsRead failed:', e)
+    }
   }
 
   async getUnreadCount(userId?: number): Promise<number> {
-    let notifications = this.notifications
-    if (userId) {
-      notifications = notifications.filter(n => !n.userId || n.userId === userId)
+    void userId
+    try {
+      const resp = await apiClient.get<BackendNotification[]>(
+        '/notifications?unread_only=true&limit=200&offset=0'
+      )
+      return (resp.data || []).length
+    } catch (e) {
+      console.error('[notificationService] getUnreadCount failed:', e)
+      return 0
     }
-    const count = notifications.filter(n => !n.read).length
-    return Promise.resolve(count)
   }
 }
 
