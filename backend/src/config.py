@@ -228,9 +228,11 @@ def get_config():
                 f"FILE_STORAGE_ENABLED is True but required environment variables are missing: {', '.join(missing_vars)}. "
                 f"Set these variables in your .env file or disable file storage by setting FILE_STORAGE_ENABLED=false."
             )
-        
-        logger = logging.getLogger(__name__)
-        logger.info(f"File storage enabled: bucket={config_class.SUPABASE_BUCKET}, max_upload={config_class.MAX_UPLOAD_MB}MB")
+
+        # Use module-level logger (do not shadow it inside this function)
+        logger.info(
+            f"File storage enabled: bucket={config_class.SUPABASE_BUCKET}, max_upload={config_class.MAX_UPLOAD_MB}MB"
+        )
     
     return config_class
 

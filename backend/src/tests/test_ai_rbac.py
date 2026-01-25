@@ -158,7 +158,11 @@ class AiRbacTests(unittest.TestCase):
             }
         )
 
-        with patch("api.utils.db.get_db_session", return_value=fake_db), patch(
+        # Note: ai_auth_required decorator uses get_db_session imported into api.utils.authz,
+        # and the controller uses get_db_session imported into api.controllers.ai_controller.
+        with patch("api.utils.authz.get_db_session", return_value=fake_db), patch(
+            "api.controllers.ai_controller.get_db_session", return_value=fake_db
+        ), patch(
             "api.utils.authz._user_has_any_permission", return_value=True
         ), patch("api.controllers.ai_controller.get_user_roles", return_value=["AI_SERVICE"]), patch(
             "api.controllers.ai_controller._openai_chat", return_value="- summary"
@@ -183,7 +187,10 @@ class AiRbacTests(unittest.TestCase):
 
         token = self._make_jwt(user_id=1)
 
-        with patch("api.utils.authz.has_role", return_value=False):
+        # role_required uses get_db_session imported into api.utils.authz (patch to avoid DB init)
+        with patch("api.utils.authz.get_db_session", return_value=_FakeSession({})), patch(
+            "api.utils.authz.has_role", return_value=False
+        ):
             client = app.test_client()
             resp = client.get("/admin-only", headers={"Authorization": f"Bearer {token}"})
             self.assertEqual(resp.status_code, 403)

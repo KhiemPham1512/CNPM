@@ -56,12 +56,68 @@ Detailed instructions are provided in `docs/09_deployment.md`.
 
 - **Backend**: Configure environment variables and start Flask server
 - **Frontend**: Install dependencies and run development server
+- **Chatbot**: (Optional) run `chatbot/` Vite app, backed by `/chatbot/chat` proxy on backend
 
 ---
 
 ## 🔐 Security Considerations
 - Environment configuration files (`.env`) must not be committed to the repository
 - Any exposed credentials (e.g., Supabase or AI service keys) must be rotated immediately
+- See `SECURITY.md` for required hygiene rules.
+
+---
+
+## 🚀 Quick start (Windows PowerShell)
+
+### Backend (Flask)
+
+```powershell
+# From repo root
+cd backend\src
+
+# Create venv
+python -m venv ..\..\.venv
+
+# Activate venv
+..\..\.venv\Scripts\Activate.ps1
+
+# Install deps
+pip install -r requirements.txt
+
+# Create env file
+# Copy backend\.env.example -> backend\.env and set DATABASE_URI (+ optional Supabase/OpenAI)
+
+# Run
+python app.py
+```
+
+### Backend quick checks
+
+```powershell
+# Swagger (OpenAPI JSON)
+curl http://127.0.0.1:9999/swagger.json
+
+# Storage health (works even if storage disabled)
+curl http://127.0.0.1:9999/files/health
+```
+
+### Frontend (React + Vite)
+
+```powershell
+cd frontend
+copy .env.example .env
+npm install
+npm run dev
+```
+
+### Chatbot (optional)
+
+```powershell
+cd chatbot
+copy .env.example .env
+npm install
+npm run dev
+```
 
 ---
 
