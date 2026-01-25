@@ -3,7 +3,13 @@ from typing import Tuple
 
 from flask import Blueprint, Response, request
 
-from api.responses import success_response, error_response, not_found_response, validation_error_response
+from api.responses import success_response, error_response
+from api.message_codes import (
+    err,
+    MSG01_INVALID_INPUT,
+    MSG02_NOT_FOUND,
+    MSG03_FORBIDDEN,
+)
 from api.schemas.notification import NotificationResponseSchema
 from api.utils.authz import token_required, get_user_id_from_token
 from api.utils.db import get_db_session
@@ -51,7 +57,7 @@ def list_notifications() -> Tuple[Response, int]:
     """
     user_id = get_user_id_from_token()
     if not user_id:
-        return error_response("User not authenticated", 401)
+        return err(MSG03_FORBIDDEN, "User not authenticated", 401)
 
     unread_only = (request.args.get("unread_only") or "").lower() in ("1", "true", "yes", "y")
 
@@ -59,9 +65,11 @@ def list_notifications() -> Tuple[Response, int]:
         limit = int(request.args.get("limit", "50"))
         offset = int(request.args.get("offset", "0"))
     except ValueError:
-        return validation_error_response(
-            errors=[{"field": "limit/offset", "message": "limit and offset must be integers"}],
-            message="Validation errors",
+        return err(
+            MSG01_INVALID_INPUT,
+            "Validation errors",
+            422,
+            details={"errors": [{"field": "limit/offset", "message": "limit and offset must be integers"}]},
         )
 
     # Guardrails
@@ -119,7 +127,7 @@ def mark_notifications_read() -> Tuple[Response, int]:
     """
     user_id = get_user_id_from_token()
     if not user_id:
-        return error_response("User not authenticated", 401)
+        return err(MSG03_FORBIDDEN, "User not authenticated", 401)
 
     payload = request.get_json(silent=True) or {}
     noti_ids = payload.get("noti_ids")
@@ -127,9 +135,11 @@ def mark_notifications_read() -> Tuple[Response, int]:
         noti_ids = [payload.get("noti_id")]
 
     if not isinstance(noti_ids, list) or not noti_ids or not all(isinstance(x, int) for x in noti_ids):
-        return validation_error_response(
-            errors=[{"field": "noti_ids", "message": "Provide noti_ids as a non-empty array of integers"}],
-            message="Validation errors",
+        return err(
+            MSG01_INVALID_INPUT,
+            "Validation errors",
+            422,
+            details={"errors": [{"field": "noti_ids", "message": "Provide noti_ids as a non-empty array of integers"}]},
         )
 
     db = get_db_session()
@@ -138,7 +148,7 @@ def mark_notifications_read() -> Tuple[Response, int]:
         for nid in noti_ids:
             noti = db.query(Notification).filter_by(noti_id=nid, user_id=user_id).first()
             if not noti:
-                return not_found_response(f"Notification not found: {nid}")
+                return err(MSG02_NOT_FOUND, f"Notification not found: {nid}", 404)
             if not noti.is_read:
                 noti.is_read = True
                 updated += 1
@@ -181,13 +191,13 @@ def delete_notification(noti_id: int) -> Tuple[Response, int]:
     """
     user_id = get_user_id_from_token()
     if not user_id:
-        return error_response("User not authenticated", 401)
+        return err(MSG03_FORBIDDEN, "User not authenticated", 401)
 
     db = get_db_session()
     try:
         noti = db.query(Notification).filter_by(noti_id=noti_id, user_id=user_id).first()
         if not noti:
-            return not_found_response("Notification not found")
+            return err(MSG02_NOT_FOUND, "Notification not found", 404)
 
         db.delete(noti)
         db.commit()

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Tuple
 from flask import Blueprint, Response, request
 
 from api.responses import success_response, error_response, validation_error_response, not_found_response
+from api.message_codes import err, MSG01_INVALID_INPUT, MSG02_NOT_FOUND, MSG03_FORBIDDEN, MSG04_INVALID_WORKFLOW_STATE
 from api.utils.authz import ai_auth_required, get_user_id_from_token, get_user_roles, token_required
 from api.utils.db import get_db_session
 
@@ -104,9 +105,11 @@ def ai_summary() -> Tuple[Response, int]:
     payload = request.get_json(silent=True) or {}
     version_id = payload.get("version_id")
     if not isinstance(version_id, int):
-        return validation_error_response(
-            errors=[{"field": "version_id", "message": "version_id must be an integer"}],
-            message="Validation errors",
+        return err(
+            MSG01_INVALID_INPUT,
+            "Validation errors",
+            422,
+            details={"errors": [{"field": "version_id", "message": "version_id must be an integer"}]},
         )
 
     from infrastructure.models.syllabus_version import SyllabusVersion
@@ -114,13 +117,13 @@ def ai_summary() -> Tuple[Response, int]:
 
     version = db.query(SyllabusVersion).filter_by(version_id=version_id).first()
     if not version:
-        return not_found_response("Syllabus version not found")
+        return err(MSG02_NOT_FOUND, "Syllabus version not found", 404)
 
     # Enforce published-only AI (all callers). Hide existence for students/AI_SERVICE.
     actor_user_id = get_user_id_from_token()
     actor_roles = get_user_roles(actor_user_id, db) if actor_user_id else []
     if version.workflow_status != "PUBLISHED":
-        return not_found_response("Syllabus version not found")
+        return err(MSG04_INVALID_WORKFLOW_STATE, "AI is only available for PUBLISHED versions", 409)
 
     # Create job record
     job = AiJob(
@@ -182,11 +185,11 @@ def get_job(job_id: int) -> Tuple[Response, int]:
 
     job = db.query(AiJob).filter_by(job_id=job_id).first()
     if not job:
-        return not_found_response("AI job not found")
+        return err(MSG02_NOT_FOUND, "AI job not found", 404)
 
     is_admin = any(r in ("ADMIN", "PRINCIPAL") for r in actor_roles)
     if job.requested_by != actor_user_id and not is_admin:
-        return error_response("Access denied", 403)
+        return err(MSG03_FORBIDDEN, "Access denied", 403)
 
     summary = db.query(AiSummary).filter_by(job_id=job_id).first()
     data = {

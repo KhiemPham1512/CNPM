@@ -77,8 +77,9 @@ class ApiClient {
       }
 
       if (!response.ok) {
-        const errorMessage = data.message || `HTTP error! status: ${response.status}`
-        throw new Error(errorMessage)
+        const baseMessage = data.message || `HTTP error! status: ${response.status}`
+        const codePrefix = (data as any)?.code ? `[${(data as any).code}] ` : ''
+        throw new Error(`${codePrefix}${baseMessage}`)
       }
 
       return data

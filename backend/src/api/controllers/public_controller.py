@@ -2,6 +2,7 @@ import logging
 from typing import Tuple
 from flask import Blueprint, Response, request
 from api.responses import success_response, error_response, not_found_response, validation_error_response
+from api.message_codes import err, MSG07_CONFLICT_DUPLICATE
 from api.utils.authz import token_required, get_user_id_from_token
 from api.utils.db import get_db_session
 from dependency_container import container
@@ -234,7 +235,7 @@ def subscribe_syllabus(syllabus_id: int) -> Tuple[Response, int]:
         ).first()
         
         if existing:
-            return error_response('Already subscribed to this syllabus', 409)
+            return err(MSG07_CONFLICT_DUPLICATE, 'Already subscribed to this syllabus', 409)
         
         # Create subscription
         subscription = Subscription(
@@ -256,7 +257,7 @@ def subscribe_syllabus(syllabus_id: int) -> Tuple[Response, int]:
     except IntegrityError as e:
         db.rollback()
         # Once DB constraint exists, duplicates should be enforced here (race-free).
-        return error_response('Subscription already exists', 409)
+        return err(MSG07_CONFLICT_DUPLICATE, 'Subscription already exists', 409)
     except Exception as e:
         db.rollback()
         logger.exception(f"Error subscribing to syllabus {syllabus_id}: {e}")

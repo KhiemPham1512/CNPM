@@ -2,6 +2,7 @@ import logging
 from typing import Tuple, Dict, Any
 from flask import Blueprint, Response, request
 from api.responses import success_response, error_response, not_found_response, validation_error_response
+from api.message_codes import err, MSG02_NOT_FOUND, MSG04_INVALID_WORKFLOW_STATE
 from api.schemas.user import RoleAssignmentSchema
 from api.utils.authz import token_required, role_required, get_user_id_from_token
 from api.utils.db import get_db_session
@@ -507,13 +508,14 @@ def archive_version(version_id: int) -> Tuple[Response, int]:
         
         version = db.query(SyllabusVersion).filter_by(version_id=version_id).first()
         if not version:
-            return not_found_response(f'Syllabus version {version_id} not found')
+            return err(MSG02_NOT_FOUND, f'Syllabus version {version_id} not found', 404)
         
         # Allow archiving only for APPROVED/PUBLISHED versions (safest for demo)
         if version.workflow_status not in ['PUBLISHED', 'APPROVED']:
-            return error_response(
+            return err(
+                MSG04_INVALID_WORKFLOW_STATE,
                 f'Version must be PUBLISHED or APPROVED to archive. Current status: {version.workflow_status}',
-                400,
+                409,
             )
 
         version.workflow_status = 'ARCHIVED'
