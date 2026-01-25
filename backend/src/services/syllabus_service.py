@@ -11,6 +11,7 @@ from infrastructure.models.program import Program
 from infrastructure.models.user import User
 from infrastructure.models.role import Role
 from infrastructure.models.user_role import UserRole
+from services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,22 @@ class SyllabusService:
         """
         self.repository = repository
         self.session = session  # Session is always required
+
+    def _try_notify(self, notify_fn, context: str):
+        """
+        Best-effort notifications: never fail the main workflow transition.
+
+        Called only after the main transaction commit.
+        """
+        try:
+            notify_fn()
+            self.session.commit()
+        except Exception as e:
+            try:
+                self.session.rollback()
+            except Exception:
+                pass
+            logger.warning("Notification hook failed (%s): %s", context, str(e), exc_info=True)
 
     def validate_transition(self, from_status: str, to_status: str, role: str) -> bool:
         """Validate if a workflow transition is allowed for the given role."""
@@ -259,6 +276,19 @@ class SyllabusService:
             # Commit transaction
             self.session.commit()
             logger.info(f"Syllabus submitted for review: syllabus_id={syllabus_id}, role={role}, user_id={user_id}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: NotificationService(self.session).notify_role(
+                    self.ROLE_HOD,
+                    type="WORKFLOW",
+                    title="Syllabus submitted for review",
+                    body=f"Syllabus {syllabus_id} submitted for review.",
+                    ref_entity="syllabus",
+                    ref_id=str(syllabus_id),
+                ),
+                context="submit_for_review",
+            )
             return syllabus
         except (ValueError, ValidationException, UnauthorizedException):
             self.session.rollback()
@@ -312,6 +342,29 @@ class SyllabusService:
             
             self.session.commit()
             logger.info(f"Syllabus HOD approved: syllabus_id={syllabus_id}, role={role}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: (
+                    NotificationService(self.session).notify_user(
+                        user_id=syllabus.owner_lecturer_id,
+                        type="WORKFLOW",
+                        title="Syllabus approved by HOD",
+                        body=f"Syllabus {syllabus_id} was approved by HOD and sent to AA.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                    NotificationService(self.session).notify_role(
+                        self.ROLE_AA,
+                        type="WORKFLOW",
+                        title="Syllabus pending AA approval",
+                        body=f"Syllabus {syllabus_id} is pending AA approval.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                ),
+                context="hod_approve",
+            )
             return syllabus
         except (ValueError, ValidationException):
             self.session.rollback()
@@ -371,6 +424,19 @@ class SyllabusService:
             
             self.session.commit()
             logger.info(f"Syllabus HOD rejected: syllabus_id={syllabus_id}, role={role}, reason={reason[:50]}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: NotificationService(self.session).notify_user(
+                    user_id=syllabus.owner_lecturer_id,
+                    type="WORKFLOW",
+                    title="Syllabus rejected by HOD",
+                    body=f"Syllabus {syllabus_id} was rejected by HOD. Reason: {reason}",
+                    ref_entity="syllabus",
+                    ref_id=str(syllabus_id),
+                ),
+                context="hod_reject",
+            )
             return syllabus
         except (ValueError, ValidationException):
             self.session.rollback()
@@ -424,6 +490,29 @@ class SyllabusService:
             
             self.session.commit()
             logger.info(f"Syllabus AA approved: syllabus_id={syllabus_id}, role={role}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: (
+                    NotificationService(self.session).notify_user(
+                        user_id=syllabus.owner_lecturer_id,
+                        type="WORKFLOW",
+                        title="Syllabus approved by AA",
+                        body=f"Syllabus {syllabus_id} was approved by AA.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                    NotificationService(self.session).notify_role(
+                        self.ROLE_HOD,
+                        type="WORKFLOW",
+                        title="Syllabus approved by AA",
+                        body=f"Syllabus {syllabus_id} was approved by AA.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                ),
+                context="aa_approve",
+            )
             return syllabus
         except (ValueError, ValidationException):
             self.session.rollback()
@@ -482,6 +571,29 @@ class SyllabusService:
             
             self.session.commit()
             logger.info(f"Syllabus AA rejected: syllabus_id={syllabus_id}, role={role}, reason={reason[:50]}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: (
+                    NotificationService(self.session).notify_user(
+                        user_id=syllabus.owner_lecturer_id,
+                        type="WORKFLOW",
+                        title="Syllabus rejected by AA",
+                        body=f"Syllabus {syllabus_id} was rejected by AA. Reason: {reason}",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                    NotificationService(self.session).notify_role(
+                        self.ROLE_HOD,
+                        type="WORKFLOW",
+                        title="Syllabus rejected by AA",
+                        body=f"Syllabus {syllabus_id} was rejected by AA.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                ),
+                context="aa_reject",
+            )
             return syllabus
         except (ValueError, ValidationException):
             self.session.rollback()
@@ -535,6 +647,29 @@ class SyllabusService:
             
             self.session.commit()
             logger.info(f"Syllabus published: syllabus_id={syllabus_id}, role={role}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: (
+                    NotificationService(self.session).notify_user(
+                        user_id=syllabus.owner_lecturer_id,
+                        type="WORKFLOW",
+                        title="Syllabus published",
+                        body=f"Syllabus {syllabus_id} has been published.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                    NotificationService(self.session).notify_subscribers(
+                        syllabus_id=syllabus_id,
+                        type="WORKFLOW",
+                        title="Syllabus published",
+                        body=f"Syllabus {syllabus_id} has been published.",
+                        ref_entity="syllabus",
+                        ref_id=str(syllabus_id),
+                    ),
+                ),
+                context="publish",
+            )
             return syllabus
         except (ValueError, ValidationException):
             self.session.rollback()
@@ -580,6 +715,19 @@ class SyllabusService:
             
             self.session.commit()
             logger.info(f"Syllabus unpublished: syllabus_id={syllabus_id}, role={role}")
+
+            # Notifications (best-effort, after commit)
+            self._try_notify(
+                lambda: NotificationService(self.session).notify_user(
+                    user_id=syllabus.owner_lecturer_id,
+                    type="WORKFLOW",
+                    title="Syllabus unpublished",
+                    body=f"Syllabus {syllabus_id} has been unpublished.",
+                    ref_entity="syllabus",
+                    ref_id=str(syllabus_id),
+                ),
+                context="unpublish",
+            )
             return syllabus
         except (ValueError, ValidationException):
             self.session.rollback()
