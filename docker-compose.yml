@@ -32,7 +32,8 @@ services:
     container_name: supabase-studio
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      # Avoid conflict with SMD frontend (Vite) which uses port 3000
+      - "3001:3000"
     environment:
       STUDIO_PG_META_URL: http://supabase-meta:8080
       POSTGRES_PASSWORD: your-super-secret-and-long-postgres-password
@@ -40,8 +41,9 @@ services:
       DEFAULT_PROJECT_NAME: Default Project
       SUPABASE_URL: http://supabase-kong:8000
       SUPABASE_PUBLIC_URL: http://localhost:8000
-      SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
-      SUPABASE_SERVICE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
+      # Do NOT commit real keys. Put real values in an env file / secret store if needed.
+      SUPABASE_ANON_KEY: your-supabase-anon-key
+      SUPABASE_SERVICE_KEY: your-supabase-service-key
     depends_on:
       supabase-db:
         condition: service_healthy

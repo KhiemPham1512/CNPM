@@ -13,6 +13,9 @@ ROLE_AA = 'AA'
 ROLE_PRINCIPAL = 'PRINCIPAL'
 ROLE_STUDENT = 'STUDENT'
 
+# Internal service role (not a business role in the 6-role workflow)
+ROLE_AI_SERVICE = 'AI_SERVICE'
+
 # Workflow States
 WORKFLOW_DRAFT = 'DRAFT'
 WORKFLOW_PENDING_REVIEW = 'PENDING_REVIEW'

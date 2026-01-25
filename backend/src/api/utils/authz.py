@@ -3,6 +3,7 @@ Authorization utility for role-based access control.
 Minimal implementation for MVP workflow endpoints.
 """
 import logging
+import os
 from functools import wraps
 from typing import List, Optional
 
@@ -301,5 +302,115 @@ def role_required(*allowed_roles: str):
             
             return f(*args, **kwargs)
         return decorated
+    return decorator
+
+
+def _user_has_any_permission(
+    user_id: int, required_permission_codes: List[str], session: Session
+) -> bool:
+    """
+    Check whether a user has *any* permission in required_permission_codes.
+
+    Note: This repo primarily enforces RBAC by role, but Permission/RolePermission
+    tables exist. For AI endpoints we keep least-privilege by using permissions.
+    """
+    if not user_id or not required_permission_codes:
+        return False
+
+    # Local imports to avoid circular import at module import time
+    from infrastructure.models.permission import Permission
+    from infrastructure.models.role import Role
+    from infrastructure.models.role_permission import RolePermission
+    from infrastructure.models.user_role import UserRole
+
+    q = (
+        session.query(Permission.code)
+        .join(RolePermission, RolePermission.permission_id == Permission.permission_id)
+        .join(Role, Role.role_id == RolePermission.role_id)
+        .join(UserRole, UserRole.role_id == Role.role_id)
+        .filter(UserRole.user_id == user_id)
+        .filter(Permission.code.in_(required_permission_codes))
+        .limit(1)
+    )
+    return session.query(q.exists()).scalar() is True
+
+
+def permission_required(*required_permission_codes: str):
+    """
+    Decorator to require one of the given permission codes.
+
+    Must be used after @token_required (or any decorator that sets request.current_user_id).
+    Returns 401 if unauthenticated, 403 if lacks permission.
+    """
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            user_id = get_user_id_from_token()
+            if not user_id:
+                return error_response("User not authenticated", 401)
+
+            db = get_db_session()
+            try:
+                ok = _user_has_any_permission(user_id, list(required_permission_codes), db)
+                if not ok:
+                    is_debug = current_app.config.get("DEBUG", False)
+                    msg = (
+                        f"Insufficient permissions. Required permissions: {', '.join(required_permission_codes)}"
+                        if is_debug
+                        else "Access denied. You do not have permission to perform this action."
+                    )
+                    return error_response(msg, 403)
+                return f(*args, **kwargs)
+            except Exception as e:
+                logger.error(
+                    "Error checking permissions for user_id=%s required=%s: %s",
+                    user_id,
+                    required_permission_codes,
+                    str(e),
+                    exc_info=True,
+                )
+                return error_response("Internal server error while checking permissions", 500)
+        return decorated
+    return decorator
+
+
+def ai_auth_required(*required_permission_codes: str):
+    """
+    AI endpoints auth wrapper (least-privilege):
+    - Allow internal server-side calls via X-Internal-AI-Token == INTERNAL_AI_TOKEN.
+      In this case, the request is treated as coming from the 'ai_service' account.
+    - Otherwise require normal JWT (token_required) + permission_required(*codes).
+    """
+    def decorator(f):
+        @wraps(f)
+        def wrapped(*args, **kwargs):
+            provided = request.headers.get("X-Internal-AI-Token")
+            expected = os.environ.get("INTERNAL_AI_TOKEN")
+            if provided and expected and provided == expected:
+                db = get_db_session()
+                try:
+                    from infrastructure.models.user import User
+                    ai_user = db.query(User).filter_by(username="ai_service").first()
+                    if not ai_user:
+                        return error_response(
+                            "AI service account not provisioned (missing user 'ai_service'). Run seed scripts.",
+                            500,
+                        )
+                    request.current_user_id = ai_user.user_id
+                    request.current_user_roles = ["AI_SERVICE"]
+                    request.is_internal_ai = True
+
+                    if required_permission_codes:
+                        if not _user_has_any_permission(ai_user.user_id, list(required_permission_codes), db):
+                            return error_response("Access denied", 403)
+
+                    return f(*args, **kwargs)
+                except Exception as e:
+                    logger.error("Internal AI auth error: %s", str(e), exc_info=True)
+                    return error_response("Internal server error while authenticating AI request", 500)
+
+            # Normal path: JWT + permission
+            return token_required(permission_required(*required_permission_codes)(f))(*args, **kwargs)
+        return wrapped
     return decorator
 

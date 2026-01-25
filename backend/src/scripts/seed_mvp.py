@@ -22,12 +22,9 @@ _src_dir = _script_dir.parent
 if str(_src_dir) not in sys.path:
     sys.path.insert(0, str(_src_dir))
 
-# Load environment variables from .env file
+# Load environment variables from the standard location: backend/.env
 from dotenv import load_dotenv
-env_path = _src_dir / '.env'
-if not env_path.exists():
-    # Try parent directory (backend/)
-    env_path = _src_dir.parent / '.env'
+env_path = _src_dir.parent / ".env"  # backend/.env
 load_dotenv(dotenv_path=env_path if env_path.exists() else None)
 
 from config import Config
@@ -35,6 +32,8 @@ from infrastructure.databases.base import Base
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from infrastructure.models.role import Role
+from infrastructure.models.permission import Permission
+from infrastructure.models.role_permission import RolePermission
 from infrastructure.models.user import User
 from infrastructure.models.user_role import UserRole
 from infrastructure.models.department import Department
@@ -45,8 +44,8 @@ from infrastructure.models.syllabus_version import SyllabusVersion
 from werkzeug.security import generate_password_hash
 from datetime import datetime
 
-# Standardized role names - exactly 6 roles: ADMIN, LECTURER, HOD, AA, PRINCIPAL, STUDENT
-ROLES = ['ADMIN', 'LECTURER', 'HOD', 'AA', 'PRINCIPAL', 'STUDENT']
+# Business roles (6 roles for workflow) + internal service role for AI endpoints
+ROLES = ['ADMIN', 'LECTURER', 'HOD', 'AA', 'PRINCIPAL', 'STUDENT', 'AI_SERVICE']
 
 # User data: (username, password, full_name, email, role_name)
 USERS = [
@@ -56,6 +55,15 @@ USERS = [
     ('admin', 'admin123', 'System Administrator', 'admin@university.edu', 'ADMIN'),
     ('principal', 'principal123', 'Principal User', 'principal@university.edu', 'PRINCIPAL'),
     ('student', 'student123', 'Student User', 'student@university.edu', 'STUDENT'),
+    ('ai_service', 'ai_service123', 'AI Service Account', 'ai_service@system.local', 'AI_SERVICE'),
+]
+
+# Permission catalog used for AI endpoints (least-privilege)
+AI_PERMISSIONS = [
+    ("AI_SUMMARY_REQUEST", "AI Summary Request", "Allow generating AI summary for a syllabus version"),
+    ("AI_DIFF_REQUEST", "AI Diff Request", "Allow generating AI diff between syllabus versions"),
+    ("CLO_PLO_SUGGEST_REQUEST", "CLO–PLO Suggest Request", "Allow suggesting CLO–PLO mapping"),
+    ("READ_PUBLISHED_SYLLABUS", "Read Published Syllabus", "Allow reading published syllabus/version for AI processing"),
 ]
 
 
@@ -80,6 +88,44 @@ def seed_roles(db):
                 print(f"  - Role already exists: {role_name}")
             created_roles[role_name] = existing_role
     return created_roles
+
+
+def seed_permissions(db):
+    """Create permissions required for AI endpoints."""
+    created = {}
+    for code, name, desc in AI_PERMISSIONS:
+        existing = db.query(Permission).filter_by(code=code).first()
+        if not existing:
+            perm = Permission(code=code, name=name, description=desc)
+            db.add(perm)
+            db.flush()
+            created[code] = perm
+            print(f"  [OK] Created permission: {code}")
+        else:
+            created[code] = existing
+            print(f"  - Permission already exists: {code}")
+    return created
+
+
+def seed_role_permissions(db, roles, permissions):
+    """Map AI_SERVICE role to minimal AI permissions."""
+    ai_role = roles.get("AI_SERVICE")
+    if not ai_role:
+        print("  ⚠ AI_SERVICE role not found, skipping role_permission seeding")
+        return
+
+    # Upsert role_permission rows
+    for code, perm in permissions.items():
+        existing = (
+            db.query(RolePermission)
+            .filter_by(role_id=ai_role.role_id, permission_id=perm.permission_id)
+            .first()
+        )
+        if existing:
+            print(f"  - RolePermission already exists: AI_SERVICE -> {code}")
+            continue
+        db.add(RolePermission(role_id=ai_role.role_id, permission_id=perm.permission_id))
+        print(f"  [OK] Granted: AI_SERVICE -> {code}")
 
 
 def seed_users(db, roles):
@@ -275,6 +321,13 @@ def seed_all():
         # Seed users
         print("Step 3: Seeding users...")
         users = seed_users(db, roles)
+        db.commit()
+        print()
+
+        # Seed AI permissions + role-permissions
+        print("Step 3.1: Seeding AI permissions...")
+        perms = seed_permissions(db)
+        seed_role_permissions(db, roles, perms)
         db.commit()
         print()
         

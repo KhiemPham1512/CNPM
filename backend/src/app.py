@@ -6,7 +6,7 @@ from pathlib import Path
 
 # Third-party imports
 from dotenv import load_dotenv
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_swagger_ui import get_swaggerui_blueprint
 
 # Local application imports
@@ -26,24 +26,19 @@ except ImportError:
     HAS_YAML = False
 
 # Load environment variables from .env file
-# Priority: backend/.env (project root) > backend/src/.env (fallback)
+# Standard location: backend/.env (project root)
 BASE_DIR = Path(__file__).resolve().parent  # backend/src/
 ENV_PATH = BASE_DIR.parent / ".env"  # backend/.env
-ENV_PATH_FALLBACK = BASE_DIR / ".env"  # backend/src/.env
 
 if ENV_PATH.exists():
     load_dotenv(dotenv_path=ENV_PATH, override=True)
     logger = logging.getLogger(__name__)
     logger.info(f"Loaded .env from: {ENV_PATH}")
-elif ENV_PATH_FALLBACK.exists():
-    load_dotenv(dotenv_path=ENV_PATH_FALLBACK, override=True)
-    logger = logging.getLogger(__name__)
-    logger.info(f"Loaded .env from: {ENV_PATH_FALLBACK}")
 else:
     # Fallback to default load_dotenv() behavior (current directory)
     load_dotenv()
     logger = logging.getLogger(__name__)
-    logger.warning(f".env file not found at {ENV_PATH} or {ENV_PATH_FALLBACK}. Using default load_dotenv() behavior.")
+    logger.warning(f".env file not found at {ENV_PATH}. Using default load_dotenv() behavior.")
 
 # Setup logging configuration early
 logging.basicConfig(
@@ -84,7 +79,14 @@ def create_app():
             f"Service key: {'SET' if service_key_present else 'NOT SET'}"
         )
     else:
-        logger.info("File storage: DISABLED (set FILE_STORAGE_ENABLED=true to enable)")
+        # If keys exist but flag is not enabled, warn to reduce confusion (common dev pitfall).
+        if app.config.get("SUPABASE_URL") and app.config.get("SUPABASE_SERVICE_ROLE_KEY") and os.environ.get("FILE_STORAGE_ENABLED") is None:
+            logger.warning(
+                "File storage: DISABLED because FILE_STORAGE_ENABLED is not set. "
+                "You have SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY configured; set FILE_STORAGE_ENABLED=true to enable uploads."
+            )
+        else:
+            logger.info("File storage: DISABLED (set FILE_STORAGE_ENABLED=true to enable)")
     
     # Initialize CORS - must be before registering routes
     init_cors(app)
@@ -127,7 +129,7 @@ def create_app():
     with app.test_request_context():
         for rule in app.url_map.iter_rules():
             # Add endpoints to Swagger spec
-            if rule.endpoint.startswith(('user.', 'auth.', 'syllabus.', 'file.')):
+            if rule.endpoint.startswith(('user.', 'auth.', 'syllabus.', 'file.', 'chatbot.', 'ai.')):
                 view_func = app.view_functions[rule.endpoint]
                 doc = getdoc(view_func)
                 
@@ -173,6 +175,9 @@ def create_app():
         """Return OpenAPI 3.0 specification"""
         try:
             spec_dict = spec.to_dict()
+            # Ensure Swagger "Try it out" uses the same host/origin as the UI,
+            # avoiding CORS/mixed-host issues (localhost vs 127.0.0.1).
+            spec_dict["servers"] = [{"url": request.host_url.rstrip("/")}]
             return jsonify(spec_dict)
         except Exception as e:
             logger.error(f"Failed to generate swagger.json: {e}", exc_info=True)

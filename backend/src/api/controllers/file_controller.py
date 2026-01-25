@@ -98,7 +98,7 @@ def health_check() -> Tuple[Response, int]:
     else:
         message = "File storage is enabled and configured"
     
-    return success_response(health_data, message), 200
+    return success_response(health_data, message)
 
 # Allowed file types
 ALLOWED_EXTENSIONS = {'.pdf', '.docx', '.doc'}

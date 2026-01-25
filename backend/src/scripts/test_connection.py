@@ -16,20 +16,21 @@ _src_dir = _script_dir.parent
 if str(_src_dir) not in sys.path:
     sys.path.insert(0, str(_src_dir))
 
-# Load environment variables from .env file
-from dotenv import load_dotenv
-env_path = _src_dir / '.env'
-if not env_path.exists():
-    # Try parent directory (backend/)
-    env_path = _src_dir.parent / '.env'
-load_dotenv(dotenv_path=env_path if env_path.exists() else None)
-
-from config import Config
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import OperationalError, ProgrammingError
-
 def test_connection():
     """Test database connection."""
+    # NOTE:
+    # This module name starts with "test_", so Python's unittest discovery may import it.
+    # Keep imports inside the function to avoid failing test discovery on clean environments.
+    from dotenv import load_dotenv
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import OperationalError, ProgrammingError
+
+    # Load env from the standard location: backend/.env
+    env_path = _src_dir.parent / ".env"  # backend/.env
+    load_dotenv(dotenv_path=env_path if env_path.exists() else None)
+
+    from config import Config
+
     print("=" * 60)
     print("Database Connection Test")
     print("=" * 60)
@@ -46,7 +47,7 @@ def test_connection():
             print()
             print("Please set DATABASE_URI in your .env file or environment variable.")
             print()
-            print("Example .env file (in backend/src/):")
+            print("Example .env file (in backend/.env):")
             print("  DATABASE_URI=mssql+pymssql://sa:Aa%40123456@127.0.0.1:1433/smd")
             print()
             print("Note: URL encode special characters in password (e.g., @ becomes %40)")

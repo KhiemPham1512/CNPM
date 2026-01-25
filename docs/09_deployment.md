@@ -87,7 +87,7 @@ docker logs sql1
 
 ### 2.4. Tạo file .env cho Backend
 
-**Location:** `backend/.env` (hoặc `backend/src/.env`)
+**Location (chuẩn):** `backend/.env`
 
 ```env
 # Flask Configuration
@@ -98,18 +98,33 @@ SECRET_KEY=your-secret-key-change-this-in-production
 # Database Configuration
 DATABASE_URI=mssql+pymssql://sa:Aa%40123456@127.0.0.1:1433/smd
 
-# File Storage (Optional)
+# AI Chatbot (Optional - server-side proxy)
+# Lưu ý: không để API key ở frontend/chatbot
+OPENAI_API_KEY=your-openai-api-key
+OPENAI_MODEL=gpt-4o-mini
+INTERNAL_AI_TOKEN=change-me-to-a-long-random-string
+
+# File Storage (Supabase - Optional)
 FILE_STORAGE_ENABLED=false
-# Nếu enable, cần set các biến sau:
-# SUPABASE_URL=http://localhost:8000
-# SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-# SUPABASE_BUCKET=syllabus-files
-# SUPABASE_SIGNED_URL_EXPIRES_IN=3600
-# MAX_UPLOAD_MB=20
+# NOTE:
+# - Nếu đã set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY mà QUÊN FILE_STORAGE_ENABLED,
+#   backend sẽ log WARNING và upload sẽ trả 503 cho đến khi bạn bật FILE_STORAGE_ENABLED=true.
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+SUPABASE_BUCKET=syllabus-files
+SUPABASE_SIGNED_URL_EXPIRES_IN=3600
+MAX_UPLOAD_MB=20
 
 # Database Auto-create (Development only)
 AUTO_CREATE_TABLES=false
 ```
+
+### 2.4.1. Security note (bắt buộc)
+
+- **Không commit** file `.env` hoặc bất kỳ API key nào lên git.
+- Nếu bạn từng commit/đẩy key thật lên remote: **rotate/revoke key ngay**:
+  - Supabase: rotate **service role key**
+  - OpenAI: revoke/rotate **API key**
 
 **Quan trọng:**
 - URL encode ký tự đặc biệt trong password (ví dụ: `@` thành `%40`)
@@ -137,14 +152,16 @@ python -m scripts.seed_mvp
 ```
 
 **Script này sẽ tạo:**
-- 6 roles: ADMIN, LECTURER, HOD, AA, PRINCIPAL, STUDENT
-- 6 users demo với credentials:
+- 6 roles nghiệp vụ: ADMIN, LECTURER, HOD, AA, PRINCIPAL, STUDENT
+- 1 role nội bộ: AI_SERVICE (phục vụ AI endpoints server-side)
+- 7 users demo với credentials:
   - `admin` / `admin123` (ADMIN)
   - `lecturer` / `lecturer123` (LECTURER)
   - `hod` / `hod123` (HOD)
   - `aa` / `aa123` (AA)
   - `principal` / `principal123` (PRINCIPAL)
   - `student` / `student123` (STUDENT)
+  - `ai_service` / `ai_service123` (AI_SERVICE)
 - Dữ liệu mẫu: Department, Program, Subject, Syllabus
 
 ### 2.7. Chạy Backend
@@ -215,13 +232,77 @@ npm run dev
 
 **Lưu ý:** Nếu port 3000 đã được sử dụng, Vite sẽ tự động dùng port 3002.
 
+### ⚠️ Port conflict: Supabase Studio vs Frontend
+
+- **Frontend SMD** dùng port **3000** (Vite).
+- Nếu bạn chạy `docker-compose.yml` có **Supabase Studio**, Studio thường cũng dùng **3000**.
+
+**Cách xử lý (khuyến nghị):**
+- Repo đã cấu hình Supabase Studio chạy ở **`http://localhost:3001`** để tránh trùng port.
+- Nếu bạn tự đổi cấu hình, hãy đảm bảo:
+  - Frontend vẫn giữ port 3000
+  - Supabase Studio chuyển sang port khác (ví dụ 3001)
+
 ---
 
 ## 4. Supabase Setup (Optional - cho File Storage)
 
-### 4.1. Local Supabase
+### 4.1. Supabase Cloud (Recommended)
 
-**Option A: Supabase CLI (Recommended)**
+**Bước 1: Tạo Supabase Project**
+
+1. Truy cập https://app.supabase.com
+2. Đăng nhập hoặc tạo tài khoản
+3. Click **New Project**
+4. Điền thông tin:
+   - **Name:** SMD Project (hoặc tên bạn muốn)
+   - **Database Password:** Tạo password mạnh (lưu lại để dùng sau)
+   - **Region:** Chọn region gần nhất
+5. Click **Create new project**
+6. Đợi 2-3 phút để project được tạo
+
+**Bước 2: Lấy Credentials**
+
+1. Vào **Project Settings** (biểu tượng bánh răng, góc dưới bên trái)
+2. Vào tab **API**
+3. Copy các thông tin sau:
+   - **Project URL:** `https://xxxxx.supabase.co` (đây là `SUPABASE_URL`)
+   - **service_role key:** Click **Reveal** để hiện key (đây là `SUPABASE_SERVICE_ROLE_KEY`)
+     - ⚠️ **Lưu ý:** Chọn **service_role** key (không phải anon key)
+     - ⚠️ **Bảo mật:** Không share key này, nó có full access
+
+**Bước 3: Tạo Bucket**
+
+1. Vào **Storage** trong sidebar (biểu tượng folder)
+2. Click **New bucket**
+3. Điền thông tin:
+   - **Name:** `syllabus-files`
+   - **Public bucket:** ❌ **UNCHECKED** (private bucket - quan trọng!)
+4. Click **Create bucket**
+
+**Bước 4: Cập nhật Backend .env**
+
+Thêm vào `backend/.env`:
+
+```env
+FILE_STORAGE_ENABLED=true
+SUPABASE_URL=https://xxxxx.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4eHh4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTY4MDAwMDAwMCwiZXhwIjoxOTk1NTc2MDAwfQ.xxxxx
+SUPABASE_BUCKET=syllabus-files
+SUPABASE_SIGNED_URL_EXPIRES_IN=3600
+MAX_UPLOAD_MB=20
+```
+
+**Lưu ý:**
+- Thay `https://xxxxx.supabase.co` bằng Project URL thực tế của bạn
+- Thay `SUPABASE_SERVICE_ROLE_KEY` bằng service_role key thực tế
+- **Restart backend** sau khi cập nhật `.env`
+
+### 4.2. Local Supabase (Alternative - chỉ cho development)
+
+Nếu muốn dùng Supabase local thay vì cloud:
+
+**Option A: Supabase CLI**
 
 ```powershell
 # Cài Supabase CLI
@@ -245,35 +326,31 @@ supabase status
 docker-compose -f docker-compose-supabase.yml up -d
 ```
 
-### 4.2. Tạo Bucket
-
-**Using Supabase Studio:**
-1. Mở http://localhost:3000 (Supabase Studio)
-2. Navigate to **Storage**
-3. Click **New bucket**
-4. Name: `syllabus-files`
-5. **Public bucket:** ❌ **UNCHECKED** (private)
-6. Click **Create bucket**
-
-**Using CLI:**
-```powershell
-supabase storage create syllabus-files --public false
-```
-
-### 4.3. Cập nhật Backend .env
-
-Thêm vào `backend/.env`:
-
+**Cập nhật .env cho local:**
 ```env
 FILE_STORAGE_ENABLED=true
 SUPABASE_URL=http://localhost:8000
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_SERVICE_ROLE_KEY=<từ supabase status>
 SUPABASE_BUCKET=syllabus-files
-SUPABASE_SIGNED_URL_EXPIRES_IN=3600
-MAX_UPLOAD_MB=20
 ```
 
-**Restart backend** sau khi cập nhật `.env`.
+### 4.3. Verify File Storage
+
+```powershell
+# Check health
+curl http://localhost:9999/files/health
+
+# Expected:
+{
+  "success": true,
+  "data": {
+    "enabled": true,
+    "configured": true,
+    "provider": "supabase",
+    "bucket": "syllabus-files"
+  }
+}
+```
 
 ### 4.4. Verify File Storage
 

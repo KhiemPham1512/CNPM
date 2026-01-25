@@ -8,7 +8,7 @@ import logging
 from typing import List, Optional
 
 from domain.constants import (
-    ROLE_ADMIN, ROLE_LECTURER, ROLE_HOD, ROLE_AA, ROLE_PRINCIPAL, ROLE_STUDENT,
+    ROLE_ADMIN, ROLE_LECTURER, ROLE_HOD, ROLE_AA, ROLE_PRINCIPAL, ROLE_STUDENT, ROLE_AI_SERVICE,
     WORKFLOW_DRAFT, WORKFLOW_PENDING_REVIEW, WORKFLOW_PENDING_APPROVAL,
     WORKFLOW_APPROVED, WORKFLOW_PUBLISHED
 )
@@ -74,6 +74,10 @@ def can_view_file(
     
     # STUDENT/PUBLIC: Can only view when status == PUBLISHED
     if ROLE_STUDENT in user_roles:
+        return version_workflow_status == WORKFLOW_PUBLISHED
+
+    # AI_SERVICE: Least privilege - only published content
+    if ROLE_AI_SERVICE in user_roles:
         return version_workflow_status == WORKFLOW_PUBLISHED
     
     # Unknown role - deny access

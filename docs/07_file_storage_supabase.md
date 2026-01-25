@@ -198,7 +198,7 @@ Frontend → Backend API → Supabase Storage
   "success": true,
   "data": {
     "file_id": 1,
-    "signed_url": "http://localhost:8000/storage/v1/object/sign/...",
+    "signed_url": "https://xxxxx.supabase.co/storage/v1/object/sign/syllabus-files/syllabi/1/versions/1/uuid.pdf?token=...",
     "expires_in": 3600,
     "object_path": "syllabi/1/versions/1/uuid.pdf"
   }
@@ -206,6 +206,8 @@ Frontend → Backend API → Supabase Storage
 ```
 
 **Signed URL:**
+- Format: `https://xxxxx.supabase.co/storage/v1/object/sign/...` (Supabase Cloud)
+- Hoặc: `http://localhost:8000/storage/v1/object/sign/...` (Local Supabase)
 - Expires after `expires_in` seconds (default: 3600 = 1 hour)
 - Private bucket access
 - No authentication required (signed URL is the auth)
@@ -269,12 +271,13 @@ Thêm vào `backend/.env`:
 # Enable file storage
 FILE_STORAGE_ENABLED=true
 
-# Supabase Configuration
-SUPABASE_URL=http://localhost:8000
-# Hoặc nếu dùng Supabase cloud: https://your-project.supabase.co
+# Supabase Configuration (Cloud - Recommended)
+SUPABASE_URL=https://xxxxx.supabase.co
+# Lấy từ Supabase Dashboard → Project Settings → API → Project URL
 
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-# Lấy từ Supabase dashboard hoặc .env của Supabase local
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh4eHh4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTY4MDAwMDAwMCwiZXhwIjoxOTk1NTc2MDAwfQ.xxxxx
+# Lấy từ Supabase Dashboard → Project Settings → API → service_role key (secret)
+# ⚠️ QUAN TRỌNG: Chọn "service_role" key, KHÔNG phải "anon" key
 
 SUPABASE_BUCKET=syllabus-files
 # Tên bucket (mặc định: syllabus-files)
@@ -286,9 +289,34 @@ MAX_UPLOAD_MB=20
 # Giới hạn kích thước file upload (MB, mặc định: 20MB)
 ```
 
-### 5.2. Lấy Supabase Credentials
+### 5.2. Lấy Supabase Credentials (Cloud)
 
-**Local Supabase:**
+**Bước 1: Tạo Supabase Project (nếu chưa có)**
+
+1. Truy cập https://app.supabase.com
+2. Đăng nhập hoặc tạo tài khoản
+3. Click **New Project**
+4. Điền thông tin và tạo project
+5. Đợi 2-3 phút để project được setup
+
+**Bước 2: Lấy Project URL và Service Role Key**
+
+1. Vào **Project Settings** (biểu tượng bánh răng, góc dưới bên trái)
+2. Vào tab **API**
+3. Copy các thông tin:
+   - **Project URL:** `https://xxxxx.supabase.co` → Đây là `SUPABASE_URL`
+   - **service_role key:** 
+     - Tìm section **Project API keys**
+     - Click **Reveal** để hiện key
+     - Copy key có label **service_role** (không phải anon key)
+     - → Đây là `SUPABASE_SERVICE_ROLE_KEY`
+
+**Lưu ý quan trọng:**
+- ⚠️ **service_role key có full access** - không share hoặc commit vào Git
+- ⚠️ **anon key không đủ quyền** - phải dùng service_role key
+- ⚠️ **Project URL** phải là URL đầy đủ (không có `/` ở cuối)
+
+**Local Supabase (Alternative):**
 ```bash
 # Chạy Supabase local
 supabase start
@@ -298,29 +326,23 @@ supabase status
 
 # SUPABASE_URL: API URL (thường là http://localhost:8000)
 # SUPABASE_SERVICE_ROLE_KEY: Từ file .env trong thư mục Supabase
-#   Thường ở: ~/.supabase/.env hoặc trong project supabase/.env
-#   Key: SERVICE_ROLE_KEY
 ```
-
-**Supabase Cloud:**
-- `SUPABASE_URL`: Từ project settings → API URL
-- `SUPABASE_SERVICE_ROLE_KEY`: Từ project settings → API → service_role key (secret)
 
 ### 5.3. Tạo Bucket `syllabus-files`
 
-**Option A: Supabase Studio (Recommended)**
+**Supabase Cloud (Recommended):**
 
-1. Mở Supabase Studio:
-   - Local: http://localhost:3000
-   - Cloud: https://app.supabase.com → chọn project → Storage
+1. Truy cập https://app.supabase.com
+2. Chọn project của bạn
+3. Vào **Storage** trong sidebar (biểu tượng folder)
+4. Click **New bucket**
+5. Điền thông tin:
+   - **Name:** `syllabus-files`
+   - **Public bucket:** ❌ **UNCHECKED** (private bucket - quan trọng!)
+     - Private bucket đảm bảo chỉ có signed URL mới truy cập được
+6. Click **Create bucket**
 
-2. Tạo bucket:
-   - Click "New bucket"
-   - Name: `syllabus-files`
-   - **Public bucket:** ❌ **UNCHECKED** (private bucket)
-   - Click "Create bucket"
-
-**Option B: Supabase CLI**
+**Local Supabase (Alternative):**
 
 ```bash
 # Tạo bucket
@@ -409,15 +431,39 @@ FILE_STORAGE_ENABLED=true
 ### 7.3. Error: "Failed to upload file to Supabase"
 
 **Nguyên nhân có thể:**
-1. Supabase không chạy (local) hoặc URL sai
-2. Service role key sai
+1. Supabase URL sai (cloud) hoặc không chạy (local)
+2. Service role key sai hoặc không có quyền
 3. Bucket chưa được tạo
-4. Network issue
+4. Network issue (firewall, CORS)
+5. Bucket policy chặn upload
 
-**Fix:**
-1. Verify Supabase đang chạy: `supabase status` (local) hoặc check dashboard (cloud)
-2. Verify bucket tồn tại: `supabase storage list` hoặc check Studio
-3. Verify service role key đúng: copy từ Supabase `.env` hoặc dashboard
+**Fix cho Supabase Cloud:**
+1. **Verify Project URL:**
+   - Check `SUPABASE_URL` trong `.env` có đúng format: `https://xxxxx.supabase.co`
+   - Không có `/` ở cuối URL
+   - Test URL trong browser: `https://xxxxx.supabase.co/rest/v1/` (should return JSON)
+
+2. **Verify Service Role Key:**
+   - Vào Supabase Dashboard → Project Settings → API
+   - Copy lại **service_role** key (không phải anon key)
+   - Đảm bảo key đầy đủ (thường 150+ ký tự)
+   - Update `SUPABASE_SERVICE_ROLE_KEY` trong `.env`
+   - Restart backend
+
+3. **Verify Bucket tồn tại:**
+   - Vào Supabase Dashboard → Storage
+   - Check bucket `syllabus-files` có tồn tại
+   - Nếu chưa có, tạo mới (xem section 5.3)
+
+4. **Check Network:**
+   - Test connection: `curl https://xxxxx.supabase.co/rest/v1/`
+   - Check firewall không block HTTPS
+   - Check backend có internet access
+
+**Fix cho Local Supabase:**
+1. Verify Supabase đang chạy: `supabase status`
+2. Verify bucket tồn tại: `supabase storage list`
+3. Verify service role key: copy từ Supabase `.env`
 
 ### 7.4. Error: "Supabase did not return a signed URL"
 
@@ -503,19 +549,27 @@ SIGNED_URL=$(curl -s -X GET "http://localhost:9999/files/1/signed-url?expires_in
 curl "$SIGNED_URL" -o downloaded_file.pdf
 ```
 
+**Lưu ý:** Signed URL từ Supabase Cloud sẽ có format: `https://xxxxx.supabase.co/storage/v1/object/sign/...`
+
 ---
 
 ## 10. Production Checklist
 
-- [ ] `FILE_STORAGE_ENABLED=true` trong `.env`
-- [ ] `SUPABASE_URL` set đúng (cloud URL hoặc production Supabase)
-- [ ] `SUPABASE_SERVICE_ROLE_KEY` set đúng (production key)
-- [ ] `SUPABASE_BUCKET` đã tạo trong Supabase
+### Supabase Cloud Setup:
+- [ ] Đã tạo Supabase project trên https://app.supabase.com
+- [ ] Đã lấy **Project URL** từ Project Settings → API
+- [ ] Đã lấy **service_role key** (không phải anon key) từ Project Settings → API
+- [ ] Đã tạo bucket `syllabus-files` trong Storage
 - [ ] Bucket là **private** (không public)
+- [ ] `FILE_STORAGE_ENABLED=true` trong `.env`
+- [ ] `SUPABASE_URL` set đúng (format: `https://xxxxx.supabase.co`)
+- [ ] `SUPABASE_SERVICE_ROLE_KEY` set đúng (service_role key, không phải anon)
+- [ ] `SUPABASE_BUCKET=syllabus-files` trong `.env`
 - [ ] Test upload/download thành công
 - [ ] Health check trả `enabled: true, configured: true`
 - [ ] File size limit phù hợp với production (`MAX_UPLOAD_MB`)
 - [ ] Signed URL expiration phù hợp (`SUPABASE_SIGNED_URL_EXPIRES_IN`)
+- [ ] Service role key được bảo mật (không commit vào Git, dùng environment variables)
 
 ---
 

@@ -6,6 +6,8 @@ from api.controllers.subject_controller import bp as subject_bp
 from api.controllers.program_controller import bp as program_bp
 from api.controllers.admin_controller import bp as admin_bp
 from api.controllers.public_controller import bp as public_bp
+from api.controllers.chatbot_controller import bp as chatbot_bp
+from api.controllers.ai_controller import bp as ai_bp
 
 def register_routes(app):
     app.register_blueprint(user_bp)
@@ -16,3 +18,5 @@ def register_routes(app):
     app.register_blueprint(program_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(public_bp) 
+    app.register_blueprint(chatbot_bp)
+    app.register_blueprint(ai_bp)

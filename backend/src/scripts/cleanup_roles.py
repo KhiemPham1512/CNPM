@@ -21,13 +21,9 @@ _src_dir = _script_dir.parent
 if str(_src_dir) not in sys.path:
     sys.path.insert(0, str(_src_dir))
 
-# Load environment variables from .env file
-# Look for .env in backend/src or backend directory
+# Load environment variables from the standard location: backend/.env
 from dotenv import load_dotenv
-env_path = _src_dir / '.env'
-if not env_path.exists():
-    # Try parent directory (backend/)
-    env_path = _src_dir.parent / '.env'
+env_path = _src_dir.parent / ".env"  # backend/.env
 load_dotenv(dotenv_path=env_path if env_path.exists() else None)
 
 from config import Config

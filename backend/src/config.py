@@ -13,13 +13,10 @@ logger = logging.getLogger(__name__)
 # Note: app.py also loads .env, but we load here too for scripts that import config directly
 BASE_DIR = Path(__file__).resolve().parent  # backend/src/
 ENV_PATH = BASE_DIR.parent / ".env"  # backend/.env
-ENV_PATH_FALLBACK = BASE_DIR / ".env"  # backend/src/.env
 
-# Try backend/.env first, then backend/src/.env, then default load_dotenv()
+# Standard location: backend/.env (no backend/src/.env fallback to avoid ambiguity)
 if ENV_PATH.exists():
     load_dotenv(dotenv_path=ENV_PATH, override=True)
-elif ENV_PATH_FALLBACK.exists():
-    load_dotenv(dotenv_path=ENV_PATH_FALLBACK, override=True)
 else:
     # Fallback to default behavior (current directory)
     load_dotenv()
@@ -93,7 +90,10 @@ class DevelopmentConfig(Config):
         'http://localhost:3000', 
         'http://127.0.0.1:3000',
         'http://localhost:3002',  # Vite may use this port if 3000 is occupied
-        'http://127.0.0.1:3002'
+        'http://127.0.0.1:3002',
+        # Chatbot Vite dev server default port
+        'http://localhost:5173',
+        'http://127.0.0.1:5173'
     ]
     
     @staticmethod
@@ -205,6 +205,14 @@ def get_config():
         # DATABASE_URI already validated above
         config_class.CORS_ORIGINS = config_class._validate_cors_origins()
     
+    # If Supabase keys are present but FILE_STORAGE_ENABLED is not explicitly set,
+    # warn early to reduce "always 503" confusion in development.
+    if os.environ.get("FILE_STORAGE_ENABLED") is None and os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):
+        logger.warning(
+            "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set but FILE_STORAGE_ENABLED is not set. "
+            "Uploads will return 503 until you set FILE_STORAGE_ENABLED=true."
+        )
+
     # Validate Supabase config if file storage is enabled
     if config_class.FILE_STORAGE_ENABLED:
         missing_vars = []
