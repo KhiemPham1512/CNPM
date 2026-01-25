@@ -121,4 +121,27 @@ npm run dev
 
 ---
 
+## ✅ Demo scripts (end-to-end)
+
+After you have **seeded the DB** and started the backend, you can run:
+
+- PowerShell: `scripts/demo_end_to_end.ps1`
+- Bash: `scripts/demo_end_to_end.sh`
+
+They will exercise:
+- lecturer create draft → submit
+- hod approve → aa approve → admin publish
+- student view published → subscribe (duplicate should return **409 + MSG07**) → feedback
+- AI async summary: `POST /ai/summary` returns **202 job_id**, then poll `GET /ai/jobs/:id`
+- notifications fetch
+- admin audit logs fetch
+
+Notes:
+- If the AI job stays `PENDING`, run the worker in another terminal:
+
+```powershell
+cd backend\src
+..\..\.venv\Scripts\python -m scripts.ai_worker
+```
+
 **Capstone Project – Software Engineering (CNPM)**
