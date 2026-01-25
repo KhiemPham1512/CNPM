@@ -542,3 +542,80 @@ def archive_version(version_id: int) -> Tuple[Response, int]:
             pass
         logger.exception(f"Error archiving version {version_id}: {e}")
         return error_response('Failed to archive syllabus version', 500)
+
+
+@bp.route('/audit-logs', methods=['GET'])
+@token_required
+@role_required(ROLE_ADMIN)
+def list_audit_logs() -> Tuple[Response, int]:
+    """
+    List audit logs (Admin only).
+    ---
+    get:
+      summary: List audit logs (Admin only)
+      security:
+        - Bearer: []
+      tags:
+        - Admin
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, example: 100 }
+        - name: actor_user_id
+          in: query
+          required: false
+          schema: { type: integer }
+        - name: action
+          in: query
+          required: false
+          schema: { type: string }
+        - name: entity_name
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        200: { description: Audit logs retrieved }
+    """
+    db = get_db_session()
+    try:
+        from infrastructure.models.audit_log import AuditLog
+
+        try:
+            limit = int(request.args.get('limit', '100'))
+        except ValueError:
+            limit = 100
+        limit = max(1, min(limit, 500))
+
+        q = db.query(AuditLog)
+
+        actor_user_id = request.args.get('actor_user_id')
+        if actor_user_id and actor_user_id.isdigit():
+            q = q.filter(AuditLog.actor_user_id == int(actor_user_id))
+
+        action = request.args.get('action')
+        if action:
+            q = q.filter(AuditLog.action == action)
+
+        entity_name = request.args.get('entity_name')
+        if entity_name:
+            q = q.filter(AuditLog.entity_name == entity_name)
+
+        logs = q.order_by(AuditLog.created_at.desc()).limit(limit).all()
+        data = [
+            {
+                "log_id": l.log_id,
+                "actor_user_id": l.actor_user_id,
+                "action": l.action,
+                "entity_name": l.entity_name,
+                "entity_id": l.entity_id,
+                "detail": l.detail,
+                "created_at": l.created_at.isoformat() if l.created_at else None,
+            }
+            for l in logs
+        ]
+
+        return success_response(data=data, message='Audit logs retrieved successfully')
+    except Exception as e:
+        logger.exception(f"Error listing audit logs: {e}")
+        return error_response('Failed to retrieve audit logs', 500)

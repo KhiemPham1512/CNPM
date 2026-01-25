@@ -741,6 +741,11 @@ class SyllabusService:
         """Get syllabus by ID."""
         return self.repository.get_by_id(syllabus_id)
 
+    # Backward-compatible alias used by some controllers
+    def get_by_id(self, syllabus_id: int) -> Optional[Syllabus]:
+        """Alias for get_syllabus_by_id (kept for controller compatibility)."""
+        return self.repository.get_by_id(syllabus_id)
+
     def list_syllabi_by_owner(self, owner_lecturer_id: int) -> List[Syllabus]:
         """List all syllabi owned by a specific lecturer."""
         return self.repository.list_by_owner(owner_lecturer_id)
