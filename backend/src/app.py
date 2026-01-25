@@ -129,7 +129,7 @@ def create_app():
     with app.test_request_context():
         for rule in app.url_map.iter_rules():
             # Add endpoints to Swagger spec
-            if rule.endpoint.startswith(('user.', 'auth.', 'syllabus.', 'file.', 'chatbot.', 'ai.')):
+            if rule.endpoint.startswith(('user.', 'auth.', 'syllabus.', 'file.', 'chatbot.', 'ai.', 'notification.')):
                 view_func = app.view_functions[rule.endpoint]
                 doc = getdoc(view_func)
                 

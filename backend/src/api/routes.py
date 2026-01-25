@@ -8,6 +8,7 @@ from api.controllers.admin_controller import bp as admin_bp
 from api.controllers.public_controller import bp as public_bp
 from api.controllers.chatbot_controller import bp as chatbot_bp
 from api.controllers.ai_controller import bp as ai_bp
+from api.controllers.notification_controller import bp as notification_bp
 
 def register_routes(app):
     app.register_blueprint(user_bp)
@@ -20,3 +21,4 @@ def register_routes(app):
     app.register_blueprint(public_bp) 
     app.register_blueprint(chatbot_bp)
     app.register_blueprint(ai_bp)
+    app.register_blueprint(notification_bp)
