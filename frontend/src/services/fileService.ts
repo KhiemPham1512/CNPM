@@ -44,23 +44,36 @@ class FileService {
     configured: boolean
     provider: string | null
     bucket: string | null
+    reason?: string | null
+    missing?: string[]
+    reachable?: boolean | null
+    env_file?: string | null
+    message?: string
   }> {
     const response = await apiClient.get<{
       enabled: boolean
       configured: boolean
       provider: string | null
       bucket: string | null
-    }>('/files/health')
+      reason?: string | null
+      missing?: string[]
+      reachable?: boolean | null
+      env_file?: string | null
+    }>('/files/health?ping=1')
     if (!response.success || !response.data) {
       // If health check fails, assume disabled
       return {
         enabled: false,
         configured: false,
         provider: null,
-        bucket: null
+        bucket: null,
+        message: response.message
       }
     }
-    return response.data
+    return {
+      ...response.data,
+      message: response.message
+    }
   }
 
   /**

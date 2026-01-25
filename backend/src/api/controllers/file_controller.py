@@ -69,32 +69,77 @@ def health_check() -> Tuple[Response, int]:
     supabase_bucket = current_app.config.get('SUPABASE_BUCKET', 'syllabus-files')
     
     # Check if configured (all required vars present)
-    configured = bool(
-        file_storage_enabled and 
-        supabase_url and 
-        supabase_service_key and 
-        supabase_bucket
-    )
-    
-    health_data = {
-        'enabled': file_storage_enabled,
-        'configured': configured,
-        'provider': 'supabase' if file_storage_enabled else None,
-        'bucket': supabase_bucket if file_storage_enabled else None
-    }
-    
-    message = "File storage status"
-    if not file_storage_enabled:
-        message = "File storage is disabled. Set FILE_STORAGE_ENABLED=true in .env to enable."
-    elif not configured:
-        missing = []
+    missing = []
+    if file_storage_enabled:
         if not supabase_url:
             missing.append('SUPABASE_URL')
         if not supabase_service_key:
             missing.append('SUPABASE_SERVICE_ROLE_KEY')
         if not supabase_bucket:
             missing.append('SUPABASE_BUCKET')
+
+    configured = bool(file_storage_enabled and len(missing) == 0)
+
+    # Optional ping to detect invalid credentials/bucket/policies
+    ping_requested = str(request.args.get("ping", "0")).lower() in ("1", "true", "yes", "on")
+    reachable = None
+    ping_reason = None
+    if ping_requested and configured:
+        try:
+            from infrastructure.services.supabase_storage import SupabaseStorageService
+
+            svc = SupabaseStorageService(supabase_url, supabase_service_key, supabase_bucket)
+            # Read-only call to validate access. (Will raise on invalid credentials / bucket / network)
+            svc.client.storage.from_(supabase_bucket).list()
+            reachable = True
+        except Exception as e:
+            reachable = False
+            msg = str(e).lower()
+            # Best-effort classification without exposing sensitive details.
+            if "401" in msg or "403" in msg or "unauthorized" in msg or "forbidden" in msg:
+                ping_reason = "SUPABASE_AUTH_FAILED"
+            elif "not found" in msg or "404" in msg:
+                ping_reason = "SUPABASE_BUCKET_NOT_FOUND"
+            else:
+                ping_reason = "SUPABASE_UNREACHABLE"
+    
+    # Report which env file location is used by backend Config loader.
+    env_file = None
+    try:
+        from config import ENV_PATH
+
+        env_file = str(ENV_PATH) if ENV_PATH and ENV_PATH.exists() else None
+    except Exception:
+        env_file = None
+
+    reason = None
+    if not file_storage_enabled:
+        reason = "FILE_STORAGE_DISABLED"
+    elif not configured:
+        reason = "MISSING_ENV_VARS"
+    elif reachable is False:
+        reason = ping_reason or "SUPABASE_UNREACHABLE"
+
+    health_data = {
+        'enabled': file_storage_enabled,
+        'configured': configured,
+        'provider': 'supabase' if file_storage_enabled else None,
+        'bucket': supabase_bucket if file_storage_enabled else None,
+        'reason': reason,
+        'missing': missing,
+        'reachable': reachable,
+        'env_file': env_file,
+    }
+    
+    message = "File storage status"
+    if not file_storage_enabled:
+        message = (
+            "File storage is disabled. Set FILE_STORAGE_ENABLED=true in backend/.env and restart the backend."
+        )
+    elif not configured:
         message = f"File storage enabled but not configured. Missing: {', '.join(missing)}"
+    elif reachable is False:
+        message = f"File storage configured but Supabase is not reachable ({ping_reason or 'UNKNOWN'})."
     else:
         message = "File storage is enabled and configured"
     

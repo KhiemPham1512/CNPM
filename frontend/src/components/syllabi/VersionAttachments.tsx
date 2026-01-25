@@ -27,6 +27,16 @@ export function VersionAttachments({
   const [storageNotConfigured, setStorageNotConfigured] = useState(false)
   const [healthChecked, setHealthChecked] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
+  const [healthError, setHealthError] = useState<string | null>(null)
+  const [healthInfo, setHealthInfo] = useState<{
+    enabled: boolean
+    configured: boolean
+    reason?: string | null
+    missing?: string[]
+    reachable?: boolean | null
+    env_file?: string | null
+    message?: string
+  } | null>(null)
   
   // Edit states
   const [editingFileId, setEditingFileId] = useState<number | null>(null)
@@ -62,26 +72,34 @@ export function VersionAttachments({
 
   const checkStorageHealth = async () => {
     try {
+      setHealthError(null)
       const health = await fileService.checkHealth()
       setHealthChecked(true)
+      setHealthInfo(health)
       
       if (!health.enabled) {
         setStorageDisabled(true)
-        setError('File storage is disabled. Please contact administrator.')
-      } else if (!health.configured) {
-        setStorageNotConfigured(true)
-        setError('Storage enabled but not configured. Please contact administrator.')
-      } else {
-        // Storage is enabled and configured - ready to load files
-        setStorageDisabled(false)
         setStorageNotConfigured(false)
-        setError(null)
+        return
       }
+
+      // Config is present but missing env vars OR ping failed
+      if (!health.configured || health.reachable === false) {
+        setStorageDisabled(false)
+        setStorageNotConfigured(true)
+        return
+      }
+
+      // Storage is enabled and configured - ready to load files
+      setStorageDisabled(false)
+      setStorageNotConfigured(false)
     } catch (err) {
-      // If health check fails, assume disabled
       setHealthChecked(true)
-      setStorageDisabled(true)
-      setError('File storage is disabled. Please contact administrator.')
+      const msg = err instanceof Error ? err.message : 'Failed to check storage health'
+      setHealthError(msg)
+      // Block actions until we know the state
+      setStorageDisabled(false)
+      setStorageNotConfigured(false)
     }
   }
 
@@ -266,27 +284,59 @@ export function VersionAttachments({
     )
   }
 
-  if (storageDisabled) {
+  if (healthError) {
     return (
-      <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg text-sm">
-        <p className="font-medium">File storage is disabled.</p>
-        <p className="mt-1">
-          If you are an admin, enable it in{' '}
-          <a href="/app/admin/system-settings" className="underline font-medium">
-            System Settings
-          </a>{' '}
-          (set <code className="px-1 py-0.5 bg-yellow-100 rounded">FILE_STORAGE_ENABLED=true</code>).
+      <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+        <p className="font-medium">Cannot check file storage status.</p>
+        <p className="mt-1">{healthError}</p>
+        <p className="mt-2">
+          Try: <code className="px-1 py-0.5 bg-red-100 rounded">GET /files/health</code> on the backend.
         </p>
       </div>
     )
   }
 
+  if (storageDisabled) {
+    const reason =
+      healthInfo?.reason === 'FILE_STORAGE_DISABLED'
+        ? 'FILE_STORAGE_ENABLED is false (or not loaded).'
+        : healthInfo?.message || 'File storage is disabled.'
+    const envHint = healthInfo?.env_file
+      ? `Backend reads env from: ${healthInfo.env_file}`
+      : 'Backend reads env from backend/.env (not backend/src/.env).'
+    return (
+      <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg text-sm">
+        <p className="font-medium">File storage is disabled.</p>
+        <p className="mt-1">{reason}</p>
+        <p className="mt-2">
+          Enable by setting{' '}
+          <code className="px-1 py-0.5 bg-yellow-100 rounded">FILE_STORAGE_ENABLED=true</code> in{' '}
+          <code className="px-1 py-0.5 bg-yellow-100 rounded">backend/.env</code> and restart the backend.
+        </p>
+        <p className="mt-1 text-xs">{envHint}</p>
+      </div>
+    )
+  }
+
   if (storageNotConfigured) {
+    const missing = (healthInfo?.missing || []).filter(Boolean)
+    const missingText = missing.length > 0 ? missing.join(', ') : null
+    const reason =
+      healthInfo?.reachable === false
+        ? `Supabase credentials/bucket/policy invalid (${healthInfo.reason || 'UNKNOWN'}).`
+        : 'Missing required Supabase configuration.'
     return (
       <div className="bg-orange-50 border border-orange-200 text-orange-700 px-4 py-3 rounded-lg text-sm">
-        <p className="font-medium">Storage enabled but not configured.</p>
-        <p className="mt-1">
-          Please ask an admin to configure Supabase env vars. See <code>docs/07_file_storage_supabase.md</code>.
+        <p className="font-medium">File storage is not configured.</p>
+        <p className="mt-1">{reason}</p>
+        {missingText && (
+          <p className="mt-2">
+            Missing: <code className="px-1 py-0.5 bg-orange-100 rounded">{missingText}</code>
+          </p>
+        )}
+        <p className="mt-2">
+          See <code>docs/07_file_storage_supabase.md</code> and ensure vars are set in{' '}
+          <code className="px-1 py-0.5 bg-orange-100 rounded">backend/.env</code>.
         </p>
       </div>
     )

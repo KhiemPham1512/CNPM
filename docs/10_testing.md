@@ -18,7 +18,7 @@ Tài liệu mô tả cách kiểm thử để demo ổn định (CNPM).
   - Upload file sai định dạng hoặc > 20MB: thấy message lỗi thân thiện
   - Delete attachment: chỉ hiện nút Delete khi Owner + DRAFT; delete xong list refresh
   - Download attachment: mở signed URL (tab mới)
-  - Storage disabled: thấy banner “File storage is disabled” + link tới `/app/admin/system-settings` (FILE_STORAGE_ENABLED)
+  - Storage disabled: thấy banner “File storage is disabled” + hướng dẫn bật `FILE_STORAGE_ENABLED=true` trong `backend/.env` và restart backend
 - Submit for review
 ### 2.1.1. Floating AI Chatbox (authenticated)
 - Truy cập bất kỳ trang `/app/*` (vd: `/app/dashboard`)

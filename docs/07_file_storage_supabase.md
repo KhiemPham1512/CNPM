@@ -6,6 +6,26 @@
 
 Hệ thống SMD sử dụng **Supabase Storage** để lưu trữ file đính kèm đề cương (PDF, DOCX, DOC). Metadata của file được lưu trong MSSQL (`file_asset` table), còn file thực tế lưu trong Supabase Storage.
 
+### 1.2. Required environment variables (backend)
+
+Backend đọc env từ **`backend/.env`** (không phải `backend/src/.env`).
+
+Các biến tối thiểu để bật upload:
+
+- `FILE_STORAGE_ENABLED=true`
+- `SUPABASE_URL=...`
+- `SUPABASE_SERVICE_ROLE_KEY=...` (backend-only, **không** đưa lên frontend)
+- `SUPABASE_BUCKET=syllabus-files` (hoặc tên bucket bạn tạo)
+- (optional) `SUPABASE_SIGNED_URL_EXPIRES_IN=3600`
+- (optional) `MAX_UPLOAD_MB=20`
+
+Quick check:
+
+```bash
+curl -s http://localhost:9999/files/health
+curl -s "http://localhost:9999/files/health?ping=1"
+```
+
 ### 1.1. Architecture
 
 ```
@@ -383,7 +403,11 @@ supabase storage list
     "enabled": true,
     "configured": true,
     "provider": "supabase",
-    "bucket": "syllabus-files"
+    "bucket": "syllabus-files",
+    "reason": null,
+    "missing": [],
+    "reachable": true,
+    "env_file": "E:/CNPM_SMD/backend/.env"
   },
   "message": "File storage is enabled and configured"
 }
@@ -393,13 +417,40 @@ supabase storage list
 - `enabled: false` → File storage disabled
 - `enabled: true, configured: false` → Missing env vars
 - `enabled: true, configured: true` → Ready to use
+- `enabled: true, configured: true, reachable: false` (khi gọi `?ping=1`) → Supabase credential/bucket/policy invalid hoặc network error
 
 ### 6.2. Frontend Integration
 
 Frontend gọi `/files/health` 1 lần khi component mount để quyết định render UI:
 - Nếu `enabled=false` → Show "File storage is disabled"
 - Nếu `configured=false` → Show "Storage enabled but not configured"
+- Nếu `reachable=false` → Show lỗi “Supabase credentials/bucket/policy invalid”
 - Nếu `enabled=true, configured=true` → Load files như bình thường
+
+### 6.3. Quick verification commands
+
+Check health:
+
+```bash
+curl -s http://localhost:9999/files/health
+curl -s "http://localhost:9999/files/health?ping=1"
+```
+
+Upload (LECTURER owner + DRAFT only):
+
+```bash
+curl -X POST http://localhost:9999/files/upload \
+  -H "Authorization: Bearer <JWT_TOKEN>" \
+  -F "syllabus_version_id=<DRAFT_VERSION_ID>" \
+  -F "file=@./sample.pdf"
+```
+
+List attachments by version:
+
+```bash
+curl -H "Authorization: Bearer <JWT_TOKEN>" \
+  http://localhost:9999/files/version/<DRAFT_VERSION_ID>
+```
 
 ---
 
