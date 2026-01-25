@@ -1,40 +1,68 @@
-# SMD — Syllabus Management & Digitization System
+# 📘 SMD — Syllabus Management & Digitization System
 
-Hệ thống quản lý và số hóa đề cương học phần (CNPM).
+**SMD** is a web-based system designed to support the management, digitization, and publication of course syllabi in academic institutions.  
+The system enforces a structured, role-based workflow and integrates AI-assisted functionalities to improve accessibility and consistency of syllabus information.
 
-## Quick links
+---
 
-- **Docs (entrypoint)**: `docs/README.md`
-- **Chạy local (single source of truth)**: `docs/09_deployment.md`
-- **Swagger UI (khi backend chạy)**: `http://127.0.0.1:9999/docs`
+## 🎯 Project Objectives
+- Standardize the syllabus creation and approval workflow
+- Support multi-level academic review and approval processes
+- Manage syllabus versions and revision history
+- Enforce role-based access control (RBAC) with JWT authentication
+- Enable structured storage of syllabus attachments (PDF/DOCX)
+- Provide AI-assisted syllabus lookup and summarization
 
-## Run local (5 phút, bản tóm tắt)
+---
 
-Chi tiết xem `docs/09_deployment.md`. Tóm tắt:
+## 🧩 Core Features
+- User authentication and authorization
+- Role-based syllabus management (create, edit, submit, review, approve)
+- Multi-stage workflow tracking
+- Public access to published syllabi
+- Attachment upload and management
+- AI chatbot module for syllabus-related queries
 
-<<<<<<< HEAD
-- **Backend** (port **9999**):
-  - Copy `backend/.env.example` → `backend/.env` và điền giá trị thật
-  - `cd backend\src`
-  - kích hoạt venv của bạn, rồi `pip install -r requirements.txt`
-  - `python app.py`
-=======
-1. **Python 3.8+** (cho backend)
-2. **Node.js 18+ và npm** (cho frontend)
-3. **Docker** (để chạy MSSQL Server) hoặc MSSQL Server đã cài đặt
-4. **Git** (để clone repository
->>>>>>> 63ac4503a963c2f3b0c24b7a5cb7a5a57c6e1c63
+---
 
-- **Frontend** (port **3000**):
-  - Copy `frontend/.env.example` → `frontend/.env`
-  - `cd frontend`
-  - `npm install`
-  - `npm run dev`
+## 🏗 System Architecture & Technologies
+- **Frontend**: React, Vite, TypeScript
+- **Backend**: Flask (Clean Architecture)  
+  SQLAlchemy, Marshmallow, OpenAPI (Swagger)
+- **Database**: Microsoft SQL Server (MSSQL)
+- **File Storage**: Supabase Storage (configurable)
+- **Deployment (Local)**: Docker Compose
 
-- **Chatbot UI** (giữ nguyên dự án riêng):
-  - Xem `chatbot/README.md`
+---
 
-## Security note (bắt buộc)
+## 📁 Repository Structure
+- `frontend/` — Web-based user interface
+- `backend/` — RESTful API services
+- `chatbot/` — AI chatbot module
+- `docs/` — Project documentation (SRS, SDD, UML, Deployment)
 
-- **Không commit** `.env` hoặc `.venv`.
-- Nếu bạn từng commit key thật (Supabase/OpenAI): **rotate/revoke key ngay** (xem `REPORT_FIXES.md`).
+---
+
+## 📚 Documentation
+- Documentation entrypoint: `docs/README.md`
+- Local deployment guide: `docs/09_deployment.md`
+- API documentation (Swagger UI):  
+  http://127.0.0.1:9999/docs
+
+---
+
+## ⚙ Local Deployment (Summary)
+Detailed instructions are provided in `docs/09_deployment.md`.
+
+- **Backend**: Configure environment variables and start Flask server
+- **Frontend**: Install dependencies and run development server
+
+---
+
+## 🔐 Security Considerations
+- Environment configuration files (`.env`) must not be committed to the repository
+- Any exposed credentials (e.g., Supabase or AI service keys) must be rotated immediately
+
+---
+
+**Capstone Project – Software Engineering (CNPM)**
