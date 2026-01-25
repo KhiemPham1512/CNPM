@@ -3,13 +3,39 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* App-level smoothing (premium feel) */
+    color-scheme: light;
+  }
+
+  * {
+    @apply antialiased;
+  }
+
   body {
     @apply bg-gray-50 text-gray-900;
+  }
+
+  h1, h2, h3 {
+    @apply tracking-tight;
   }
 }
 
 @layer components {
   .app-container {
     @apply min-h-screen bg-gray-50;
+  }
+
+  /* Consistent SaaS page container */
+  .page-container {
+    @apply max-w-6xl mx-auto w-full;
+  }
+
+  /* Premium card surface */
+  .card {
+    @apply bg-white border border-gray-200 rounded-xl shadow-card;
+  }
+  .card-hover {
+    @apply transition-shadow duration-200 hover:shadow-card-hover;
   }
 }
