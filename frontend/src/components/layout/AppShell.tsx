@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
+import { FloatingChatWidget } from '../chat/FloatingChatWidget'
 
 interface AppShellProps {
   children: ReactNode
@@ -18,6 +19,7 @@ export function AppShell({ children }: AppShellProps) {
           {children}
         </main>
       </div>
+      <FloatingChatWidget />
     </div>
   )
 }

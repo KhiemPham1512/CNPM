@@ -272,7 +272,7 @@ export function VersionAttachments({
         <p className="font-medium">File storage is disabled.</p>
         <p className="mt-1">
           If you are an admin, enable it in{' '}
-          <a href="/app/admin/settings" className="underline font-medium">
+          <a href="/app/admin/system-settings" className="underline font-medium">
             System Settings
           </a>{' '}
           (set <code className="px-1 py-0.5 bg-yellow-100 rounded">FILE_STORAGE_ENABLED=true</code>).

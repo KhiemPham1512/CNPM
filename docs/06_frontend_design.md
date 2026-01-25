@@ -33,10 +33,24 @@ Frontend SMD là SPA viết bằng **React 18 + TypeScript**, build bằng **Vit
   - `GET /files/health` để biết storage enabled/configured
   - `POST /files/upload`, `GET /files/version/<versionId>`, `GET /files/<id>/signed-url`, ...
 - Frontend **không** giữ Supabase service role key.
+- UI attachments:
+  - `VersionAttachments` hỗ trợ upload (drag&drop + browse), list, delete (chỉ Owner + DRAFT), download (signed URL)
+  - Khi storage disabled: hiển thị banner + link tới trang admin `System Settings` để bật `FILE_STORAGE_ENABLED`
 
 ---
 
 ## 5. Error handling
 
 - Có `ErrorBoundary` để tránh crash trắng trang khi runtime error.
+
+---
+
+## 6. Floating AI Chatbox
+
+- Chatbox dạng floating widget (bottom-right) hiển thị trên toàn bộ authenticated pages (`/app/*`), không hiển thị ở `/login`.
+- Gọi backend: `POST /chatbot/chat` (proxy server-side) để **không** lộ OpenAI key trên browser.
+- UX:
+  - nút tròn mở chat
+  - panel chat có message list + input + loading “Thinking...”
+  - conversation giữ trong memory khi navigate trong app (vì mount ở `AppShell`)
 
