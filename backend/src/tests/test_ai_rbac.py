@@ -118,7 +118,7 @@ class AiRbacTests(unittest.TestCase):
         resp = client.get("/protected", headers={"Authorization": "Bearer abc"})
         self.assertEqual(resp.status_code, 401)
 
-    def test_ai_service_can_call_ai_summary_200_via_internal_token(self):
+    def test_ai_service_can_call_ai_summary_202_via_internal_token(self):
         from api.controllers.ai_controller import bp as ai_bp
         from infrastructure.models.user import User
         from infrastructure.models.syllabus_version import SyllabusVersion
@@ -164,15 +164,13 @@ class AiRbacTests(unittest.TestCase):
             "api.controllers.ai_controller.get_db_session", return_value=fake_db
         ), patch(
             "api.utils.authz._user_has_any_permission", return_value=True
-        ), patch("api.controllers.ai_controller.get_user_roles", return_value=["AI_SERVICE"]), patch(
-            "api.controllers.ai_controller._openai_chat", return_value="- summary"
-        ):
+        ), patch("api.controllers.ai_controller.get_user_roles", return_value=["AI_SERVICE"]):
             resp = client.post(
                 "/ai/summary",
                 json={"version_id": 10},
                 headers={"X-Internal-AI-Token": "internal"},
             )
-            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.status_code, 202)
 
     def test_ai_service_cannot_call_admin_only_403(self):
         from api.utils.authz import token_required, role_required

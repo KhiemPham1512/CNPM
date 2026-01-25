@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Tuple
 from flask import Blueprint, Response, request
 
 from api.responses import success_response, error_response, validation_error_response, not_found_response
-from api.utils.authz import ai_auth_required, get_user_id_from_token, get_user_roles
+from api.utils.authz import ai_auth_required, get_user_id_from_token, get_user_roles, token_required
 from api.utils.db import get_db_session
 
 logger = logging.getLogger(__name__)
@@ -91,8 +91,8 @@ def ai_summary() -> Tuple[Response, int]:
                 version_id:
                   type: integer
       responses:
-        200:
-          description: Summary generated
+        202:
+          description: Job accepted
         401: { description: Unauthorized }
         403: { description: Forbidden }
         404: { description: Version not found }
@@ -110,37 +110,23 @@ def ai_summary() -> Tuple[Response, int]:
         )
 
     from infrastructure.models.syllabus_version import SyllabusVersion
-    from infrastructure.models.syllabus_section import SyllabusSection
     from infrastructure.models.ai_job import AiJob
-    from infrastructure.models.ai_summary import AiSummary
 
     version = db.query(SyllabusVersion).filter_by(version_id=version_id).first()
     if not version:
         return not_found_response("Syllabus version not found")
 
-    # Enforce least privilege for AI_SERVICE: published-only
+    # Enforce published-only AI (all callers). Hide existence for students/AI_SERVICE.
     actor_user_id = get_user_id_from_token()
     actor_roles = get_user_roles(actor_user_id, db) if actor_user_id else []
-    if "AI_SERVICE" in actor_roles and version.workflow_status != "PUBLISHED":
+    if version.workflow_status != "PUBLISHED":
         return not_found_response("Syllabus version not found")
-
-    sections = (
-        db.query(SyllabusSection)
-        .filter_by(version_id=version_id)
-        .order_by(SyllabusSection.section_id.asc())
-        .all()
-    )
-    joined = "\n\n".join(
-        [f"## {s.title}\n{s.content_text or ''}".strip() for s in sections if (s.content_text or "").strip()]
-    ).strip()
-    if not joined:
-        joined = "(No section content available.)"
 
     # Create job record
     job = AiJob(
         version_id=version_id,
         job_type="SUMMARY",
-        status="RUNNING",
+        status="PENDING",
         requested_by=actor_user_id,
         requested_at=datetime.now(timezone.utc),
         finished_at=None,
@@ -157,72 +143,71 @@ def ai_summary() -> Tuple[Response, int]:
         detail=f"job_id={job.job_id}",
     )
 
-    try:
-        api_key = os.environ.get("OPENAI_API_KEY")
-        if not api_key:
-            job.status = "FAILED"
-            job.finished_at = datetime.now(timezone.utc)
-            db.commit()
-            return error_response("AI is not configured. Set OPENAI_API_KEY on the backend.", 503)
+    db.commit()
+    return success_response(
+        data={"job_id": job.job_id, "status": job.status},
+        message="Accepted",
+        status_code=202,
+    )
 
-        prompt = (
-            "Summarize the syllabus content below in Vietnamese.\n"
-            "- Output: 6-10 bullet points\n"
-            "- Focus on learning outcomes, assessment, schedule, policies\n"
-            "- Keep it concise and clear\n\n"
-            f"Syllabus version_id={version_id}\n\n"
-            f"{joined}"
-        )
-        text = _openai_chat(
-            [
-                {"role": "system", "content": "You summarize academic syllabi."},
-                {"role": "user", "content": prompt},
-            ]
-        )
-        if not text:
-            raise RuntimeError("Empty response")
 
-        summary = AiSummary(
-            version_id=version_id,
-            job_id=job.job_id,
-            summary_text=text[:5000],
-            generated_at=datetime.now(timezone.utc),
-        )
-        db.add(summary)
-        job.status = "SUCCEEDED"
-        job.finished_at = datetime.now(timezone.utc)
-        db.commit()
+@bp.route("/jobs/<int:job_id>", methods=["GET"])
+@token_required
+def get_job(job_id: int) -> Tuple[Response, int]:
+    """
+    Get AI job status (requester or ADMIN/PRINCIPAL).
+    ---
+    get:
+      summary: Get AI job status
+      tags: [AI]
+      security:
+        - Bearer: []
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        200: { description: Job status }
+        401: { description: Unauthorized }
+        403: { description: Forbidden }
+        404: { description: Not found }
+    """
+    db = get_db_session()
+    actor_user_id = get_user_id_from_token()
+    actor_roles = get_user_roles(actor_user_id, db) if actor_user_id else []
 
-        return success_response(
-            data={
-                "job_id": job.job_id,
+    from infrastructure.models.ai_job import AiJob
+    from infrastructure.models.ai_summary import AiSummary
+
+    job = db.query(AiJob).filter_by(job_id=job_id).first()
+    if not job:
+        return not_found_response("AI job not found")
+
+    is_admin = any(r in ("ADMIN", "PRINCIPAL") for r in actor_roles)
+    if job.requested_by != actor_user_id and not is_admin:
+        return error_response("Access denied", 403)
+
+    summary = db.query(AiSummary).filter_by(job_id=job_id).first()
+    data = {
+        "job_id": job.job_id,
+        "version_id": job.version_id,
+        "job_type": job.job_type,
+        "status": job.status,
+        "requested_by": job.requested_by,
+        "requested_at": job.requested_at.isoformat() if job.requested_at else None,
+        "finished_at": job.finished_at.isoformat() if job.finished_at else None,
+        "summary": (
+            {
                 "summary_id": summary.summary_id,
                 "summary_text": summary.summary_text,
-            },
-            message="OK",
-        )
-    except urllib.error.HTTPError as e:
-        try:
-            err_body = e.read().decode("utf-8", errors="replace")
-        except Exception:
-            err_body = ""
-        logger.error("OpenAI HTTPError %s: %s", e.code, err_body[:500])
-        job.status = "FAILED"
-        job.finished_at = datetime.now(timezone.utc)
-        db.commit()
-        return error_response(f"AI upstream error (HTTP {e.code})", 502)
-    except urllib.error.URLError as e:
-        logger.error("OpenAI URLError: %s", str(e))
-        job.status = "FAILED"
-        job.finished_at = datetime.now(timezone.utc)
-        db.commit()
-        return error_response("AI network error", 502)
-    except Exception as e:
-        logger.exception("AI summary error: %s", str(e))
-        job.status = "FAILED"
-        job.finished_at = datetime.now(timezone.utc)
-        db.commit()
-        return error_response("AI internal error", 500)
+                "generated_at": summary.generated_at.isoformat() if summary.generated_at else None,
+            }
+            if summary
+            else None
+        ),
+    }
+    return success_response(data=data, message="OK")
 
 
 @bp.route("/diff", methods=["POST"])
