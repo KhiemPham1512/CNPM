@@ -289,31 +289,20 @@ export function SyllabusDetailPage() {
       label: 'Overview',
       content: (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-6">
-            <div>
-              <h3 className="text-sm font-medium text-gray-600 mb-1">Syllabus ID</h3>
-              <p className="text-gray-900">{syllabus.syllabus_id}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-gray-600 mb-1">Subject ID</h3>
-              <p className="text-gray-900">{syllabus.subject_id}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-gray-600 mb-1">Program ID</h3>
-              <p className="text-gray-900">{syllabus.program_id}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-gray-600 mb-1">Lecturer ID</h3>
-              <p className="text-gray-900">{syllabus.owner_lecturer_id}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-gray-600 mb-1">Created</h3>
-              <p className="text-gray-900">{formatDateTime(syllabus.created_at)}</p>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-gray-600 mb-1">Current Version ID</h3>
-              <p className="text-gray-900">{syllabus.current_version_id || 'N/A'}</p>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[
+              { k: 'Syllabus ID', v: syllabus.syllabus_id },
+              { k: 'Subject ID', v: syllabus.subject_id },
+              { k: 'Program ID', v: syllabus.program_id },
+              { k: 'Lecturer ID', v: syllabus.owner_lecturer_id },
+              { k: 'Created', v: formatDateTime(syllabus.created_at) },
+              { k: 'Current Version ID', v: syllabus.current_version_id || 'N/A' },
+            ].map((row) => (
+              <div key={row.k} className="card p-4">
+                <p className="text-xs font-medium text-gray-500">{row.k}</p>
+                <p className="mt-1 text-sm font-semibold text-gray-900">{row.v}</p>
+              </div>
+            ))}
           </div>
         </div>
       ),
@@ -332,14 +321,15 @@ export function SyllabusDetailPage() {
             <WorkflowTimeline currentStatus={syllabus.lifecycle_status} />
           </div>
           <div>
-            <Tooltip content="Version comparison feature - coming soon">
-              <Button
-                variant="secondary"
-                disabled
-              >
-                Compare Versions
-              </Button>
-            </Tooltip>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // Route exists and provides a quick action to open compare chat.
+                window.location.href = `/app/syllabi/${syllabus.syllabus_id}/compare`
+              }}
+            >
+              Compare versions (AI)
+            </Button>
           </div>
         </div>
       ),
@@ -348,11 +338,13 @@ export function SyllabusDetailPage() {
       id: 'attachments',
       label: 'Attachments',
       content: syllabus.current_version_id ? (
-        <VersionAttachments 
-          versionId={syllabus.current_version_id}
-          syllabusStatus={syllabus.lifecycle_status}
-          syllabusOwnerId={syllabus.owner_lecturer_id}
-        />
+        <div className="card p-6">
+          <VersionAttachments 
+            versionId={syllabus.current_version_id}
+            syllabusStatus={syllabus.lifecycle_status}
+            syllabusOwnerId={syllabus.owner_lecturer_id}
+          />
+        </div>
       ) : (
         <div className="text-center py-8 text-gray-500">
           <p>No version available. Please create a version first.</p>
@@ -363,19 +355,17 @@ export function SyllabusDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            Syllabus #{syllabus.syllabus_id}
-          </h1>
-          <p className="text-gray-600">Subject ID: {syllabus.subject_id}</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">Syllabus #{syllabus.syllabus_id}</h1>
+          <p className="text-gray-600">Subject {syllabus.subject_id} • Program {syllabus.program_id}</p>
         </div>
         <StatusBadge status={syllabus.lifecycle_status} />
       </div>
 
       {/* Workflow Progress Bar - Only show for non-STUDENT roles */}
       {workflowInfo && !state.roles.includes('STUDENT') && (
-        <div className="bg-white rounded-lg shadow p-6 border border-gray-200">
+        <div className="card p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Workflow Progress</h2>
           <WorkflowProgressBar
             steps={workflowInfo.steps}
@@ -384,14 +374,14 @@ export function SyllabusDetailPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow p-6 border border-gray-200">
+      <div className="card p-6">
         {error && (
           <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 text-sm">
             {error}
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap gap-3">
+        <div className="mb-6 flex flex-wrap gap-2">
           {canEdit && (
             <Button onClick={() => setIsEditModalOpen(true)}>
               Edit Draft
