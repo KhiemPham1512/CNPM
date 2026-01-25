@@ -8,6 +8,7 @@ import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { Button } from '../../components/ui/Button'
 import { useAuth } from '../../app/store/authContext'
+import { EmptyState } from '../../components/ui/EmptyState'
 
 export function SyllabusListPage() {
   const { state } = useAuth()
@@ -175,20 +176,18 @@ export function SyllabusListPage() {
           ))}
         </div>
       ) : filteredSyllabi.length === 0 ? (
-        <div className="card p-10 text-center">
-          <div className="mx-auto h-12 w-12 rounded-full bg-primary-50 text-primary-700 flex items-center justify-center mb-4">
-            <span className="text-xl">📚</span>
-          </div>
-          <p className="text-lg font-semibold text-gray-900">No syllabi found</p>
-          <p className="text-sm text-gray-600 mt-1">Try adjusting your filters or create a new syllabus draft.</p>
-          {canCreate && (
-            <div className="mt-5">
+        <EmptyState
+          title="No syllabi found"
+          description="Try adjusting your filters or create a new syllabus draft."
+          icon={<span className="text-xl">📚</span>}
+          action={
+            canCreate ? (
               <Link to="/app/syllabi/new">
                 <Button>Create Syllabus</Button>
               </Link>
-            </div>
-          )}
-        </div>
+            ) : null
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {filteredSyllabi.map((s) => {

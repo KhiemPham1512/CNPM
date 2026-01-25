@@ -6,6 +6,7 @@ import { formatDate } from '../../utils/date'
 import { StatusBadge } from '../../components/workflow/StatusBadge'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
+import { EmptyState } from '../../components/ui/EmptyState'
 
 export function PublicSearchPage() {
   const [filteredSyllabi, setFilteredSyllabi] = useState<Syllabus[]>([])
@@ -105,17 +106,11 @@ export function PublicSearchPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredSyllabi.length === 0 ? (
                 <div className="col-span-full">
-                  <div className="card p-10 text-center">
-                    <div className="mx-auto h-12 w-12 rounded-full bg-primary-50 text-primary-700 flex items-center justify-center mb-4">
-                      <span className="text-xl">🔎</span>
-                    </div>
-                    <p className="text-lg font-semibold text-gray-900">
-                      {searchQuery ? 'No syllabi match your search' : 'No published syllabi available'}
-                    </p>
-                    <p className="text-sm text-gray-600 mt-1">
-                      Try a different keyword or check back later.
-                    </p>
-                  </div>
+                  <EmptyState
+                    title={searchQuery ? 'No syllabi match your search' : 'No published syllabi available'}
+                    description="Try a different keyword or check back later."
+                    icon={<span className="text-xl">🔎</span>}
+                  />
                 </div>
               ) : (
                 filteredSyllabi.map(syllabus => (
