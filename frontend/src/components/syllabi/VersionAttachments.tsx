@@ -20,11 +20,13 @@ export function VersionAttachments({
   const [files, setFiles] = useState<FileAsset[]>([])
   const [loading, setLoading] = useState(true)
   const [isUploading, setIsUploading] = useState(false)
+  const [uploadingName, setUploadingName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [storageDisabled, setStorageDisabled] = useState(false)
   const [storageNotConfigured, setStorageNotConfigured] = useState(false)
   const [healthChecked, setHealthChecked] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   
   // Edit states
   const [editingFileId, setEditingFileId] = useState<number | null>(null)
@@ -40,6 +42,9 @@ export function VersionAttachments({
     isLecturer && 
     state.user?.user_id === syllabusOwnerId && 
     syllabusStatus === 'DRAFT'
+
+  const allowedExtensions = ['.pdf', '.docx', '.doc']
+  const maxSizeBytes = 20 * 1024 * 1024
 
   // Check storage health on mount (once per component)
   useEffect(() => {
@@ -84,7 +89,7 @@ export function VersionAttachments({
     try {
       setLoading(true)
       setError(null)
-      const fileList = await fileService.getFilesByVersion(versionId)
+      const fileList = await fileService.listAttachments(versionId)
       setFiles(fileList)
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load files'
@@ -94,40 +99,59 @@ export function VersionAttachments({
     }
   }
 
-  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    // Validate file type
-    const allowedExtensions = ['.pdf', '.docx', '.doc']
+  const uploadSingleFile = async (file: File) => {
     const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'))
-    
+
     if (!allowedExtensions.includes(fileExtension)) {
-      setUploadError('Only PDF and DOCX files are allowed')
-      event.target.value = ''
-      return
+      throw new Error(`Only ${allowedExtensions.join(', ')} files are allowed`)
     }
 
-    // Validate file size (20MB)
-    const maxSize = 20 * 1024 * 1024
-    if (file.size > maxSize) {
-      setUploadError(`File size exceeds 20MB limit. Current size: ${(file.size / 1024 / 1024).toFixed(2)}MB`)
-      event.target.value = ''
-      return
+    if (file.size > maxSizeBytes) {
+      throw new Error(
+        `File size exceeds 20MB limit. Current size: ${(file.size / 1024 / 1024).toFixed(2)}MB`
+      )
     }
 
-    // Upload file
     setIsUploading(true)
+    setUploadingName(file.name)
     setUploadError(null)
     try {
-      await fileService.uploadFile(versionId, file)
+      await fileService.uploadAttachment(versionId, file)
       await loadFiles()
-      event.target.value = ''
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
       setIsUploading(false)
+      setUploadingName(null)
     }
+  }
+
+  const handleFilesSelected = async (picked: File[]) => {
+    if (!canEditAttachments) return
+    if (picked.length === 0) return
+
+    // Upload sequentially (backend endpoint accepts one file per request)
+    for (const f of picked) {
+      // eslint-disable-next-line no-await-in-loop
+      await uploadSingleFile(f)
+    }
+  }
+
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const list = event.target.files
+    if (!list || list.length === 0) return
+    await handleFilesSelected(Array.from(list))
+    event.target.value = ''
+  }
+
+  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDragging(false)
+
+    const list = event.dataTransfer.files
+    if (!list || list.length === 0) return
+    await handleFilesSelected(Array.from(list))
   }
 
   const handleDownload = async (fileId: number) => {
@@ -172,19 +196,17 @@ export function VersionAttachments({
     }
 
     // Validate file type
-    const allowedExtensions = ['.pdf', '.docx', '.doc']
     const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'))
     
     if (!allowedExtensions.includes(fileExtension)) {
-      setError('Only PDF and DOCX files are allowed')
+      setError(`Only ${allowedExtensions.join(', ')} files are allowed`)
       event.target.value = ''
       setReplacingFileId(null)
       return
     }
 
     // Validate file size
-    const maxSize = 20 * 1024 * 1024
-    if (file.size > maxSize) {
+    if (file.size > maxSizeBytes) {
       setError(`File size exceeds 20MB limit`)
       event.target.value = ''
       setReplacingFileId(null)
@@ -247,7 +269,14 @@ export function VersionAttachments({
   if (storageDisabled) {
     return (
       <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg text-sm">
-        File storage is disabled. Please contact administrator.
+        <p className="font-medium">File storage is disabled.</p>
+        <p className="mt-1">
+          If you are an admin, enable it in{' '}
+          <a href="/app/admin/settings" className="underline font-medium">
+            System Settings
+          </a>{' '}
+          (set <code className="px-1 py-0.5 bg-yellow-100 rounded">FILE_STORAGE_ENABLED=true</code>).
+        </p>
       </div>
     )
   }
@@ -255,7 +284,10 @@ export function VersionAttachments({
   if (storageNotConfigured) {
     return (
       <div className="bg-orange-50 border border-orange-200 text-orange-700 px-4 py-3 rounded-lg text-sm">
-        Storage enabled but not configured. Please contact administrator.
+        <p className="font-medium">Storage enabled but not configured.</p>
+        <p className="mt-1">
+          Please ask an admin to configure Supabase env vars. See <code>docs/07_file_storage_supabase.md</code>.
+        </p>
       </div>
     )
   }
@@ -269,6 +301,7 @@ export function VersionAttachments({
             <input
               type="file"
               accept=".pdf,.docx,.doc"
+              multiple
               onChange={handleFileSelect}
               disabled={isUploading}
               className="hidden"
@@ -289,6 +322,49 @@ export function VersionAttachments({
           </div>
         )}
       </div>
+
+      {canEditAttachments && (
+        <div
+          onDragEnter={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setIsDragging(true)
+          }}
+          onDragOver={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setIsDragging(true)
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            setIsDragging(false)
+          }}
+          onDrop={handleDrop}
+          className={[
+            'border-2 border-dashed rounded-lg p-4 transition-colors',
+            isDragging ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-gray-50',
+          ].join(' ')}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-gray-900">Drag & drop files here</p>
+              <p className="text-xs text-gray-500 mt-1">
+                Allowed: {allowedExtensions.join(', ')} • Max size: 20MB • Only in <b>DRAFT</b> and owner
+              </p>
+            </div>
+            <div className="text-sm text-gray-600">
+              {isUploading && uploadingName ? (
+                <span>
+                  Uploading: <b>{uploadingName}</b>
+                </span>
+              ) : (
+                <span>or click “Upload DOCX/PDF”</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {uploadError && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
@@ -311,7 +387,7 @@ export function VersionAttachments({
         <div className="text-center py-8 text-gray-500 border border-gray-200 rounded-lg bg-gray-50">
           <p>No attachments yet</p>
           {canEditAttachments && (
-            <p className="text-sm mt-2">Click "Upload DOCX/PDF" to add files</p>
+            <p className="text-sm mt-2">Click “Upload DOCX/PDF” or drag & drop to add files</p>
           )}
         </div>
       ) : (

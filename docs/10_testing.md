@@ -12,7 +12,13 @@ Tài liệu mô tả cách kiểm thử để demo ổn định (CNPM).
 - Login
 - Create draft
 - Edit draft
-- Upload attachment (nếu Supabase enabled)
+- Attachments (nếu Supabase enabled)
+  - Verify tab/section “Attachments” hiển thị ở `Syllabus Detail` và `Syllabus Edit`
+  - Owner + DRAFT + LECTURER: thấy UI upload (button + drag&drop), upload được `.pdf/.doc/.docx` <= 20MB
+  - Upload file sai định dạng hoặc > 20MB: thấy message lỗi thân thiện
+  - Delete attachment: chỉ hiện nút Delete khi Owner + DRAFT; delete xong list refresh
+  - Download attachment: mở signed URL (tab mới)
+  - Storage disabled: thấy banner “File storage is disabled” + link tới `/app/admin/settings` (FILE_STORAGE_ENABLED)
 - Submit for review
 
 ### 2.2. HoD
@@ -31,6 +37,8 @@ Tài liệu mô tả cách kiểm thử để demo ổn định (CNPM).
 - Search published syllabi
 - View published detail
 - Verify không xem được unpublished (404)
+- Attachments (published)
+  - Student/Public chỉ xem/download được attachments của syllabus PUBLISHED (backend policy enforced)
 
 ---
 

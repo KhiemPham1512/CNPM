@@ -21,6 +21,20 @@ export interface SignedUrlResponse {
   object_path: string
 }
 
+type BackendErrorPayload = {
+  success?: boolean
+  message?: string
+  code?: string
+  details?: unknown
+}
+
+function formatBackendErrorMessage(payload: BackendErrorPayload | null, fallback: string): string {
+  if (!payload) return fallback
+  const code = payload.code ? `[${payload.code}] ` : ''
+  const msg = payload.message || fallback
+  return `${code}${msg}`
+}
+
 class FileService {
   /**
    * Check file storage health/status.
@@ -76,8 +90,12 @@ class FileService {
     })
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: 'Upload failed' }))
-      throw new Error(errorData.message || `Upload failed: ${response.status}`)
+      const errorData = (await response
+        .json()
+        .catch(() => null)) as BackendErrorPayload | null
+      throw new Error(
+        formatBackendErrorMessage(errorData, `Upload failed: ${response.status}`)
+      )
     }
 
     const data = await response.json()
@@ -154,8 +172,12 @@ class FileService {
     })
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: 'Replace failed' }))
-      throw new Error(errorData.message || `Replace failed: ${response.status}`)
+      const errorData = (await response
+        .json()
+        .catch(() => null)) as BackendErrorPayload | null
+      throw new Error(
+        formatBackendErrorMessage(errorData, `Replace failed: ${response.status}`)
+      )
     }
 
     const data = await response.json()
@@ -174,6 +196,23 @@ class FileService {
     if (!response.success) {
       throw new Error(response.message || 'Failed to delete file')
     }
+  }
+
+  // ---- Alias methods (naming used in docs / tasks) ----
+  async listAttachments(versionId: number): Promise<FileAsset[]> {
+    return await this.getFilesByVersion(versionId)
+  }
+
+  async uploadAttachment(versionId: number, file: File): Promise<FileAsset> {
+    return await this.uploadFile(versionId, file)
+  }
+
+  async deleteAttachment(fileId: number): Promise<void> {
+    return await this.deleteFile(fileId)
+  }
+
+  async getDownloadUrl(fileId: number, expiresIn: number = 3600): Promise<string> {
+    return await this.getSignedUrl(fileId, expiresIn)
   }
 }
 

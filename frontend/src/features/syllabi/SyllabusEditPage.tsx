@@ -9,6 +9,7 @@ import { programService, Program } from '../../services/programService'
 import { Syllabus } from '../../types'
 import { Select } from '../../components/ui/Select'
 import { Button } from '../../components/ui/Button'
+import { VersionAttachments } from '../../components/syllabi/VersionAttachments'
 import { useAuth } from '../../app/store/authContext'
 import { WORKFLOW_STATUS } from '../../constants/workflow'
 
@@ -206,6 +207,17 @@ export function SyllabusEditPage() {
               Owner cannot be changed. It is set when the syllabus is created.
             </p>
           </div>
+
+          {/* Attachments (only editable for owner + DRAFT, enforced inside component) */}
+          {syllabus.current_version_id && (
+            <div className="pt-2">
+              <VersionAttachments
+                versionId={syllabus.current_version_id}
+                syllabusStatus={syllabus.lifecycle_status}
+                syllabusOwnerId={syllabus.owner_lecturer_id}
+              />
+            </div>
+          )}
 
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
