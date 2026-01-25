@@ -9,7 +9,14 @@ from typing import Any, Dict, List, Tuple
 from flask import Blueprint, Response, request
 
 from api.responses import success_response, error_response, validation_error_response, not_found_response
-from api.message_codes import err, MSG01_INVALID_INPUT, MSG02_NOT_FOUND, MSG03_FORBIDDEN, MSG04_INVALID_WORKFLOW_STATE
+from api.message_codes import (
+    err,
+    MSG01_INVALID_INPUT,
+    MSG02_NOT_FOUND,
+    MSG03_FORBIDDEN,
+    MSG04_INVALID_WORKFLOW_STATE,
+    MSG06_AI_UNAVAILABLE,
+)
 from api.utils.authz import ai_auth_required, get_user_id_from_token, get_user_roles, token_required
 from api.utils.db import get_db_session
 
@@ -214,7 +221,7 @@ def get_job(job_id: int) -> Tuple[Response, int]:
 
 
 @bp.route("/diff", methods=["POST"])
-@ai_auth_required("AI_DIFF_REQUEST")
+@token_required
 def ai_diff() -> Tuple[Response, int]:
     """
     Generate an AI diff/changes summary between two syllabus versions.
@@ -248,12 +255,16 @@ def ai_diff() -> Tuple[Response, int]:
     from_version_id = payload.get("from_version_id")
     to_version_id = payload.get("to_version_id")
     if not isinstance(from_version_id, int) or not isinstance(to_version_id, int):
-        return validation_error_response(
-            errors=[
-                {"field": "from_version_id", "message": "from_version_id must be an integer"},
-                {"field": "to_version_id", "message": "to_version_id must be an integer"},
-            ],
-            message="Validation errors",
+        return err(
+            MSG01_INVALID_INPUT,
+            "Validation errors",
+            422,
+            details={
+                "errors": [
+                    {"field": "from_version_id", "message": "from_version_id must be an integer"},
+                    {"field": "to_version_id", "message": "to_version_id must be an integer"},
+                ]
+            },
         )
 
     from infrastructure.models.syllabus_version import SyllabusVersion
@@ -263,12 +274,14 @@ def ai_diff() -> Tuple[Response, int]:
     v1 = db.query(SyllabusVersion).filter_by(version_id=from_version_id).first()
     v2 = db.query(SyllabusVersion).filter_by(version_id=to_version_id).first()
     if not v1 or not v2:
-        return not_found_response("Syllabus version not found")
+        return err(MSG02_NOT_FOUND, "Syllabus version not found", 404)
 
     actor_user_id = get_user_id_from_token()
     actor_roles = get_user_roles(actor_user_id, db) if actor_user_id else []
-    if "AI_SERVICE" in actor_roles and (v1.workflow_status != "PUBLISHED" or v2.workflow_status != "PUBLISHED"):
-        return not_found_response("Syllabus version not found")
+
+    # Published-only AI diff for UI safety
+    if v1.workflow_status != "PUBLISHED" or v2.workflow_status != "PUBLISHED":
+        return err(MSG04_INVALID_WORKFLOW_STATE, "AI diff is only available for PUBLISHED versions", 409)
 
     def _text(version_id: int) -> str:
         sections = (
@@ -307,7 +320,11 @@ def ai_diff() -> Tuple[Response, int]:
             job.status = "FAILED"
             job.finished_at = datetime.now(timezone.utc)
             db.commit()
-            return error_response("AI is not configured. Set OPENAI_API_KEY on the backend.", 503)
+            return err(
+                MSG06_AI_UNAVAILABLE,
+                "AI is not configured. Set OPENAI_API_KEY on the backend.",
+                503,
+            )
 
         prompt = (
             "Compare the OLD and NEW syllabus contents and list the most important changes.\n"
@@ -339,19 +356,19 @@ def ai_diff() -> Tuple[Response, int]:
         job.status = "FAILED"
         job.finished_at = datetime.now(timezone.utc)
         db.commit()
-        return error_response(f"AI upstream error (HTTP {e.code})", 502)
+        return err(MSG06_AI_UNAVAILABLE, f"AI upstream error (HTTP {e.code})", 502)
     except urllib.error.URLError as e:
         logger.error("OpenAI URLError: %s", str(e))
         job.status = "FAILED"
         job.finished_at = datetime.now(timezone.utc)
         db.commit()
-        return error_response("AI network error", 502)
+        return err(MSG06_AI_UNAVAILABLE, "AI network error", 502)
     except Exception as e:
         logger.exception("AI diff error: %s", str(e))
         job.status = "FAILED"
         job.finished_at = datetime.now(timezone.utc)
         db.commit()
-        return error_response("AI internal error", 500)
+        return err(MSG06_AI_UNAVAILABLE, "AI internal error", 500)
 
 
 @bp.route("/clo-plo/suggest", methods=["POST"])

@@ -27,6 +27,14 @@ Tài liệu mô tả cách kiểm thử để demo ổn định (CNPM).
 - Gõ tin nhắn và Send → thấy “Thinking...” → nhận reply
 - Khi backend thiếu `OPENAI_API_KEY` (503): thấy message “AI unavailable…”
 
+### 2.1.2. AI Compare syllabus versions (Compare mode)
+- Mở 1 syllabus có **ít nhất 2 versions** (vd: vào trang `/app/syllabi/:id/compare`)
+- Click “Open AI Compare in chat” hoặc mở chatbox → chọn tab **Compare Versions**
+- Chọn `From` và `To` (khác nhau, `From` cũ hơn `To`)
+- Click **Compare**
+- Verify chat message “AI Version Diff Report” xuất hiện với nội dung diff
+- Nếu chọn version chưa `PUBLISHED` → thấy lỗi thân thiện (vd. `[MSG04] ... PUBLISHED ...`)
+
 ### 2.2. HoD
 - List pending review
 - Approve / Reject

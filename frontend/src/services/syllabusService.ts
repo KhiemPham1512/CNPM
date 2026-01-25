@@ -187,6 +187,37 @@ class SyllabusService {
     return response.data || null
   }
 
+  async getVersions(syllabusId: number): Promise<
+    Array<{
+      version_id: number
+      syllabus_id: number
+      academic_year: string
+      version_no: number
+      workflow_status: string
+      submitted_at: string | null
+      approved_at: string | null
+      published_at: string | null
+      created_at: string | null
+      created_by: number
+    }>
+  > {
+    const response = await apiClient.get<
+      Array<{
+        version_id: number
+        syllabus_id: number
+        academic_year: string
+        version_no: number
+        workflow_status: string
+        submitted_at: string | null
+        approved_at: string | null
+        published_at: string | null
+        created_at: string | null
+        created_by: number
+      }>
+    >(`/syllabi/${syllabusId}/versions`)
+    return response.data || []
+  }
+
   async hodReject(syllabusId: number, reason: string): Promise<Syllabus> {
     const response = await apiClient.post<Syllabus>(`/syllabi/${syllabusId}/hod/reject`, { reason })
     if (!response.success || !response.data) {

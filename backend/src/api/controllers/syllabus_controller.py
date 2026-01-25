@@ -150,6 +150,58 @@ def get_syllabus(syllabus_id: int) -> Tuple[Response, int]:
         return error_response('Failed to retrieve syllabus', 500)
 
 
+@bp.route('/<int:syllabus_id>/versions', methods=['GET'])
+@token_required
+def list_syllabus_versions(syllabus_id: int) -> Tuple[Response, int]:
+    """
+    List versions for a syllabus (filtered by access policy).
+    ---
+    get:
+      summary: List syllabus versions (filtered by role/workflow policy)
+      security:
+        - Bearer: []
+      tags:
+        - Syllabi
+      parameters:
+        - name: syllabus_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: List of versions
+        401:
+          description: Unauthorized
+        404:
+          description: Syllabus not found
+    """
+    db = get_db_session()
+    try:
+        syllabus_service = container.syllabus_service(db)
+        syllabus = syllabus_service.get_syllabus_by_id(syllabus_id)
+        if not syllabus:
+            return not_found_response('Syllabus not found')
+
+        user_id = get_user_id_from_token()
+        if not user_id:
+            return error_response('User not authenticated', 401)
+        user_roles = get_user_roles(user_id, db)
+
+        versions = syllabus_service.list_versions_for_syllabus(
+            syllabus_id,
+            user_id=user_id,
+            user_roles=user_roles,
+        )
+        return success_response(data=versions, message='Syllabus versions retrieved successfully')
+    except Exception as e:
+        logger.exception(f"Error listing syllabus versions for syllabus_id={syllabus_id}: {e}")
+        error_str = str(e).lower()
+        if 'connection' in error_str or 'unavailable' in error_str or 'timeout' in error_str:
+            return error_response('Database service temporarily unavailable', 503)
+        return error_response('Failed to retrieve syllabus versions', 500)
+
+
 @bp.route('/', methods=['POST'])
 @token_required
 @role_required(ROLE_LECTURER)

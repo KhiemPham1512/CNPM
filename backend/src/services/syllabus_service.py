@@ -923,3 +923,52 @@ class SyllabusService:
             logger.exception(f"Failed to get version detail {version_id}: {e}")
             raise
 
+    def list_versions_for_syllabus(
+        self,
+        syllabus_id: int,
+        *,
+        user_id: int,
+        user_roles: List[str],
+    ) -> List[dict]:
+        """
+        List versions for a syllabus, filtered by the same access rules as file viewing.
+
+        Students can only see PUBLISHED versions; other roles can see based on workflow status / ownership.
+        """
+        from infrastructure.models.syllabus_version import SyllabusVersion as SyllabusVersionModel
+        from services.authz.file_access_policy import can_view_file
+
+        versions = (
+            self.session.query(SyllabusVersionModel)
+            .filter_by(syllabus_id=syllabus_id)
+            .order_by(SyllabusVersionModel.version_no.asc())
+            .all()
+        )
+
+        rows: List[dict] = []
+        for v in versions:
+            if not can_view_file(
+                user_id=user_id,
+                user_roles=user_roles,
+                version_workflow_status=v.workflow_status,
+                version_created_by=v.created_by,
+            ):
+                continue
+
+            rows.append(
+                {
+                    "version_id": v.version_id,
+                    "syllabus_id": v.syllabus_id,
+                    "academic_year": v.academic_year,
+                    "version_no": v.version_no,
+                    "workflow_status": v.workflow_status,
+                    "submitted_at": v.submitted_at.isoformat() if v.submitted_at else None,
+                    "approved_at": v.approved_at.isoformat() if v.approved_at else None,
+                    "published_at": v.published_at.isoformat() if v.published_at else None,
+                    "created_at": v.created_at.isoformat() if v.created_at else None,
+                    "created_by": v.created_by,
+                }
+            )
+
+        return rows
+

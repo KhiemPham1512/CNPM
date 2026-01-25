@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { syllabusService } from '../../services/syllabusService'
 import { Syllabus } from '../../types'
+import { Button } from '../../components/ui/Button'
 
 export function SyllabusComparePage() {
   const { id } = useParams<{ id: string }>()
@@ -54,8 +55,21 @@ export function SyllabusComparePage() {
       </div>
 
       <div className="bg-white rounded-lg shadow p-6 border border-gray-200">
-        <div className="text-center py-12 text-gray-500">
-          Version comparison feature - coming soon
+        <div className="space-y-4">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-blue-800 text-sm">
+            Version comparison is available via the floating chatbox (Compare Versions mode).
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={() => {
+                const syllabusId = syllabus.syllabus_id
+                window.dispatchEvent(new CustomEvent('smd:open-compare', { detail: { syllabusId } }))
+              }}
+            >
+              Open AI Compare in chat
+            </Button>
+          </div>
         </div>
       </div>
     </div>
