@@ -503,27 +503,40 @@ def archive_version(version_id: int) -> Tuple[Response, int]:
     db = get_db_session()
     try:
         from infrastructure.models.syllabus_version import SyllabusVersion
-        from datetime import datetime, timezone
+        from infrastructure.models.syllabus import Syllabus as SyllabusModel
         
         version = db.query(SyllabusVersion).filter_by(version_id=version_id).first()
         if not version:
             return not_found_response(f'Syllabus version {version_id} not found')
         
-        # Archive: Set status to a special "ARCHIVED" status or keep PUBLISHED but mark as archived
-        # For now, we'll use a simple approach: update workflow_status to "ARCHIVED" if it exists
-        # Otherwise, we can add a flag or use a different approach
-        
-        # Check if ARCHIVED is a valid status in the system
-        # For stub: we'll just update the version status to a special value
-        # In a full implementation, you might have an ARCHIVED status or an is_archived flag
-        
-        # Stub implementation: For now, we'll just return success
-        # In a real system, you'd update the version status or add an archived flag
-        
+        # Allow archiving only for APPROVED/PUBLISHED versions (safest for demo)
+        if version.workflow_status not in ['PUBLISHED', 'APPROVED']:
+            return error_response(
+                f'Version must be PUBLISHED or APPROVED to archive. Current status: {version.workflow_status}',
+                400,
+            )
+
+        version.workflow_status = 'ARCHIVED'
+
+        # If this is the current version, reflect at syllabus level too
+        syllabus = db.query(SyllabusModel).filter_by(syllabus_id=version.syllabus_id).first()
+        if syllabus and syllabus.current_version_id == version_id:
+            syllabus.lifecycle_status = 'ARCHIVED'
+
+        db.commit()
+
+        from api.schemas.syllabus import SyllabusResponseSchema
+        response_schema = SyllabusResponseSchema()
+        syllabus_data = response_schema.dump(syllabus) if syllabus else None
+
         return success_response(
-            data={'version_id': version_id, 'status': 'archived'},
-            message='Syllabus version archived successfully (stub - full implementation pending)'
+            data={'version_id': version_id, 'workflow_status': 'ARCHIVED', 'syllabus': syllabus_data},
+            message='Syllabus version archived successfully'
         )
     except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
         logger.exception(f"Error archiving version {version_id}: {e}")
         return error_response('Failed to archive syllabus version', 500)
