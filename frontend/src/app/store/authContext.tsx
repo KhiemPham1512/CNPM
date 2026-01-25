@@ -1,4 +1,5 @@
-import { createContext, useContext, useReducer, useEffect, ReactNode } from 'react'
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useReducer, useEffect, ReactNode, useCallback } from 'react'
 import { User } from '../../types'
 import { authService } from '../../services/authService'
 
@@ -72,11 +73,7 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(authReducer, initialState)
 
-  useEffect(() => {
-    checkAuth()
-  }, [])
-
-  const checkAuth = async () => {
+  const checkAuth = useCallback(async () => {
     dispatch({ type: 'CHECK_AUTH_START' })
     try {
       const result = await authService.getCurrentUser()
@@ -88,7 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       dispatch({ type: 'CHECK_AUTH_FAILURE' })
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    void checkAuth()
+  }, [checkAuth])
 
   const login = async (username: string, password: string) => {
     dispatch({ type: 'LOGIN_START' })

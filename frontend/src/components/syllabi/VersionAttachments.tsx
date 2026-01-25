@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { fileService, FileAsset } from '../../services/fileService'
 import { Button } from '../ui/Button'
 import { useAuth } from '../../app/store/authContext'
@@ -56,27 +56,13 @@ export function VersionAttachments({
   const allowedExtensions = ['.pdf', '.docx', '.doc']
   const maxSizeBytes = 20 * 1024 * 1024
 
-  // Check storage health on mount (once per component)
-  useEffect(() => {
-    checkStorageHealth()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []) // Only run once on mount
-
-  // Load files when health check passes
-  useEffect(() => {
-    if (healthChecked && !storageDisabled && !storageNotConfigured) {
-      loadFiles()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [versionId, healthChecked, storageDisabled, storageNotConfigured])
-
-  const checkStorageHealth = async () => {
+  const checkStorageHealth = useCallback(async () => {
     try {
       setHealthError(null)
       const health = await fileService.checkHealth()
       setHealthChecked(true)
       setHealthInfo(health)
-      
+
       if (!health.enabled) {
         setStorageDisabled(true)
         setStorageNotConfigured(false)
@@ -101,9 +87,9 @@ export function VersionAttachments({
       setStorageDisabled(false)
       setStorageNotConfigured(false)
     }
-  }
+  }, [])
 
-  const loadFiles = async () => {
+  const loadFiles = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -115,7 +101,19 @@ export function VersionAttachments({
     } finally {
       setLoading(false)
     }
-  }
+  }, [versionId])
+
+  // Check storage health on mount (once per component)
+  useEffect(() => {
+    void checkStorageHealth()
+  }, [checkStorageHealth]) // Only run once per component instance
+
+  // Load files when health check passes
+  useEffect(() => {
+    if (healthChecked && !storageDisabled && !storageNotConfigured) {
+      void loadFiles()
+    }
+  }, [healthChecked, storageDisabled, storageNotConfigured, loadFiles])
 
   const uploadSingleFile = async (file: File) => {
     const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'))
@@ -149,10 +147,10 @@ export function VersionAttachments({
     if (picked.length === 0) return
 
     // Upload sequentially (backend endpoint accepts one file per request)
-    for (const f of picked) {
-      // eslint-disable-next-line no-await-in-loop
-      await uploadSingleFile(f)
-    }
+    await picked.reduce<Promise<void>>(
+      (p, f) => p.then(() => uploadSingleFile(f)),
+      Promise.resolve()
+    )
   }
 
   const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {

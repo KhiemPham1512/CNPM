@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { syllabusService } from '../../services/syllabusService'
 import { subjectService, Subject } from '../../services/subjectService'
@@ -34,6 +34,8 @@ export function SyllabusDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [isDeleteDraftModalOpen, setIsDeleteDraftModalOpen] = useState(false)
+  const [deletingDraft, setDeletingDraft] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [workflowInfo, setWorkflowInfo] = useState<{
     version_id: number
@@ -47,22 +49,7 @@ export function SyllabusDetailPage() {
   const [programs, setPrograms] = useState<Program[]>([])
   const [loadingDropdowns, setLoadingDropdowns] = useState(false)
 
-  useEffect(() => {
-    if (id) {
-      const syllabusId = parseInt(id, 10)
-      if (!isNaN(syllabusId)) {
-        loadSyllabus(syllabusId)
-      }
-    }
-  }, [id])
-
-  useEffect(() => {
-    if (isEditModalOpen) {
-      loadDropdownData()
-    }
-  }, [isEditModalOpen])
-
-  const loadDropdownData = async () => {
+  const loadDropdownData = useCallback(async () => {
     try {
       setLoadingDropdowns(true)
       const [subjectsData, programsData] = await Promise.all([
@@ -76,9 +63,9 @@ export function SyllabusDetailPage() {
     } finally {
       setLoadingDropdowns(false)
     }
-  }
+  }, [])
 
-  const loadSyllabus = async (syllabusId: number) => {
+  const loadSyllabus = useCallback(async (syllabusId: number) => {
     try {
       const data = await syllabusService.getById(syllabusId)
       setSyllabus(data)
@@ -110,7 +97,22 @@ export function SyllabusDetailPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [state.roles])
+
+  useEffect(() => {
+    if (id) {
+      const syllabusId = parseInt(id, 10)
+      if (!isNaN(syllabusId)) {
+        void loadSyllabus(syllabusId)
+      }
+    }
+  }, [id, loadSyllabus])
+
+  useEffect(() => {
+    if (isEditModalOpen) {
+      void loadDropdownData()
+    }
+  }, [isEditModalOpen, loadDropdownData])
 
   const {
     register: registerEdit,
@@ -169,7 +171,7 @@ export function SyllabusDetailPage() {
     try {
       setError(null)
       switch (action) {
-        case 'submit':
+        case 'submit': {
           if (!id) return
           const submitId = parseInt(id, 10)
           if (isNaN(submitId)) {
@@ -180,7 +182,8 @@ export function SyllabusDetailPage() {
           // After submit, syllabus becomes read-only
           await loadSyllabus(submitId)
           break
-        case 'approve1':
+        }
+        case 'approve1': {
           if (!id) return
           const approve1Id = parseInt(id, 10)
           if (isNaN(approve1Id)) {
@@ -190,7 +193,8 @@ export function SyllabusDetailPage() {
           await syllabusService.hodApprove(approve1Id)
           await loadSyllabus(approve1Id)
           break
-        case 'reject1':
+        }
+        case 'reject1': {
           // Reject requires reason - should use dedicated review page
           // For now, use placeholder reason (this should be replaced with modal)
           if (!id) return
@@ -202,7 +206,8 @@ export function SyllabusDetailPage() {
           await syllabusService.hodReject(reject1Id, 'Rejected from detail page')
           await loadSyllabus(reject1Id)
           break
-        case 'approve2':
+        }
+        case 'approve2': {
           if (!id) return
           const approve2Id = parseInt(id, 10)
           if (isNaN(approve2Id)) {
@@ -212,7 +217,8 @@ export function SyllabusDetailPage() {
           await syllabusService.aaApprove(approve2Id)
           await loadSyllabus(approve2Id)
           break
-        case 'reject2':
+        }
+        case 'reject2': {
           // Reject requires reason - should use dedicated review page
           // For now, use placeholder reason (this should be replaced with modal)
           if (!id) return
@@ -224,7 +230,8 @@ export function SyllabusDetailPage() {
           await syllabusService.aaReject(reject2Id, 'Rejected from detail page')
           await loadSyllabus(reject2Id)
           break
-        case 'publish':
+        }
+        case 'publish': {
           if (!id) return
           const publishId = parseInt(id, 10)
           if (isNaN(publishId)) {
@@ -234,7 +241,8 @@ export function SyllabusDetailPage() {
           await syllabusService.publish(publishId)
           await loadSyllabus(publishId)
           break
-        case 'unpublish':
+        }
+        case 'unpublish': {
           if (!id) return
           const unpublishId = parseInt(id, 10)
           if (isNaN(unpublishId)) {
@@ -244,6 +252,7 @@ export function SyllabusDetailPage() {
           await syllabusService.unpublish(unpublishId)
           await loadSyllabus(unpublishId)
           break
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed')
@@ -257,6 +266,10 @@ export function SyllabusDetailPage() {
   const canSubmit = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT && 
     state.roles.includes('LECTURER') && 
     isOwner
+  const canDeleteDraft = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT &&
+    state.roles.includes('LECTURER') &&
+    isOwner &&
+    !!syllabus?.current_version_id
   const canApprove1 = syllabus?.lifecycle_status === 'PENDING_REVIEW' && state.roles.includes('HOD')
   const canApprove2 = syllabus?.lifecycle_status === 'PENDING_APPROVAL' && state.roles.includes('AA')
   const canPublish = syllabus?.lifecycle_status === 'APPROVED' && 
@@ -281,6 +294,36 @@ export function SyllabusDetailPage() {
         {error || 'Syllabus not found'}
       </div>
     )
+  }
+
+  const handleDeleteDraft = async () => {
+    if (!id || !syllabus.current_version_id) return
+    const syllabusId = parseInt(id, 10)
+    if (isNaN(syllabusId)) {
+      alert('Invalid syllabus ID')
+      return
+    }
+
+    setDeletingDraft(true)
+    setError(null)
+    try {
+      await syllabusService.deleteDraftVersion(syllabusId, syllabus.current_version_id)
+      setIsDeleteDraftModalOpen(false)
+      alert('Draft deleted')
+      window.location.href = '/app/syllabi'
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete draft'
+      if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('forbidden')) {
+        alert("You don't have permission")
+      } else if (msg.toLowerCase().includes('draft')) {
+        alert('Only DRAFT can be deleted')
+      } else {
+        alert(msg)
+      }
+      setError(msg)
+    } finally {
+      setDeletingDraft(false)
+    }
   }
 
   const tabs = [
@@ -390,6 +433,11 @@ export function SyllabusDetailPage() {
           {canSubmit && (
             <Button onClick={() => handleWorkflowAction('submit')}>
               Submit for Review
+            </Button>
+          )}
+          {canDeleteDraft && (
+            <Button variant="danger" onClick={() => setIsDeleteDraftModalOpen(true)}>
+              Delete Draft
             </Button>
           )}
           {canApprove1 && (
@@ -515,6 +563,30 @@ export function SyllabusDetailPage() {
             </>
           )}
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={isDeleteDraftModalOpen}
+        onClose={() => (deletingDraft ? null : setIsDeleteDraftModalOpen(false))}
+        title="Delete draft?"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setIsDeleteDraftModalOpen(false)}
+              disabled={deletingDraft}
+            >
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleDeleteDraft} disabled={deletingDraft}>
+              {deletingDraft ? 'Deleting...' : 'Delete'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-gray-700">
+          This will permanently remove the draft version and its attachments.
+        </p>
       </Modal>
     </div>
   )

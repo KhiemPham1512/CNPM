@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { publicService } from '../../services/publicService'
 import { Syllabus } from '../../types'
@@ -14,14 +14,7 @@ export function PublicSearchPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [sort, setSort] = useState<'recent' | 'oldest' | 'id'>('recent')
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      loadPublishedSyllabi(searchQuery)
-    }, 400)
-    return () => clearTimeout(timeoutId)
-  }, [searchQuery])
-
-  const loadPublishedSyllabi = async (search?: string) => {
+  const loadPublishedSyllabi = useCallback(async (search?: string) => {
     setLoading(true)
     try {
       const query = search?.trim() || undefined
@@ -41,7 +34,14 @@ export function PublicSearchPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [sort])
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      loadPublishedSyllabi(searchQuery)
+    }, 400)
+    return () => clearTimeout(timeoutId)
+  }, [searchQuery, loadPublishedSyllabi])
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">

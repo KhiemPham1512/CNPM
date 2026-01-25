@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { syllabusService } from '../../services/syllabusService'
 import { Syllabus } from '../../types'
@@ -27,15 +27,7 @@ export function SyllabusListPage() {
     isLecturer && 
     isOwner(syllabus)
 
-  useEffect(() => {
-    loadSyllabi()
-  }, [showMineOnly])
-
-  useEffect(() => {
-    filterSyllabi()
-  }, [syllabi, searchQuery, statusFilter, sort])
-
-  const loadSyllabi = async () => {
+  const loadSyllabi = useCallback(async () => {
     try {
       setLoading(true)
       // If lecturer and showMineOnly is true, use mine=true filter
@@ -46,9 +38,9 @@ export function SyllabusListPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [isLecturer, showMineOnly])
 
-  const filterSyllabi = () => {
+  const filterSyllabi = useCallback(() => {
     let filtered = [...syllabi]
 
     // Filter by status
@@ -78,7 +70,15 @@ export function SyllabusListPage() {
     }
 
     setFilteredSyllabi(filtered)
-  }
+  }, [syllabi, searchQuery, statusFilter, sort])
+
+  useEffect(() => {
+    void loadSyllabi()
+  }, [loadSyllabi])
+
+  useEffect(() => {
+    filterSyllabi()
+  }, [filterSyllabi])
 
   const canCreate = state.roles.includes('LECTURER') || state.roles.includes('ADMIN')
 

@@ -1,4 +1,5 @@
-import { createContext, useContext, useReducer, useEffect, ReactNode } from 'react'
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useReducer, useEffect, ReactNode, useCallback } from 'react'
 import { Notification } from '../../types'
 import { notificationService } from '../../services/notificationService'
 import { AuthContext } from './authContext'
@@ -71,35 +72,58 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(notificationReducer, initialState)
   const authContext = useContext(AuthContext)
   const authState = authContext?.state || { isAuthenticated: false, user: null, roles: [] }
+  const userId = authState.user?.user_id
+
+  const loadNotifications = useCallback(async () => {
+    dispatch({ type: 'LOAD_START' })
+    try {
+      const notifications = await notificationService.list(userId)
+      dispatch({ type: 'LOAD_SUCCESS', payload: notifications })
+    } catch (err) {
+      console.error('Failed to load notifications:', err)
+      alert(err instanceof Error ? err.message : 'Failed to load notifications')
+      dispatch({ type: 'LOAD_SUCCESS', payload: [] })
+    }
+  }, [userId])
+
+  const refreshCount = useCallback(async () => {
+    try {
+      const count = await notificationService.getUnreadCount(userId)
+      dispatch({ type: 'UPDATE_COUNT', payload: count })
+    } catch (err) {
+      console.error('Failed to refresh unread count:', err)
+      // Do not alert here (it’s called frequently); keep UX quiet.
+      dispatch({ type: 'UPDATE_COUNT', payload: 0 })
+    }
+  }, [userId])
 
   useEffect(() => {
-    if (authState.isAuthenticated && authState.user) {
-      loadNotifications()
-      refreshCount()
+    if (authState.isAuthenticated && userId) {
+      void loadNotifications()
+      void refreshCount()
     }
-  }, [authState.isAuthenticated, authState.user?.user_id])
-
-  const loadNotifications = async () => {
-    dispatch({ type: 'LOAD_START' })
-    const notifications = await notificationService.list(authState.user?.user_id)
-    dispatch({ type: 'LOAD_SUCCESS', payload: notifications })
-  }
+  }, [authState.isAuthenticated, userId, loadNotifications, refreshCount])
 
   const markAsRead = async (id: number) => {
-    await notificationService.markAsRead(id)
-    dispatch({ type: 'MARK_READ', payload: id })
-    refreshCount()
+    try {
+      await notificationService.markAsRead(id)
+      dispatch({ type: 'MARK_READ', payload: id })
+      void refreshCount()
+    } catch (err) {
+      console.error('Failed to mark notification as read:', err)
+      alert(err instanceof Error ? err.message : 'Failed to mark notification as read')
+    }
   }
 
   const markAllAsRead = async () => {
-    await notificationService.markAllAsRead(authState.user?.user_id)
-    dispatch({ type: 'MARK_ALL_READ' })
-    refreshCount()
-  }
-
-  const refreshCount = async () => {
-    const count = await notificationService.getUnreadCount(authState.user?.user_id)
-    dispatch({ type: 'UPDATE_COUNT', payload: count })
+    try {
+      await notificationService.markAllAsRead(userId)
+      dispatch({ type: 'MARK_ALL_READ' })
+      void refreshCount()
+    } catch (err) {
+      console.error('Failed to mark all notifications as read:', err)
+      alert(err instanceof Error ? err.message : 'Failed to mark all notifications as read')
+    }
   }
 
   return (

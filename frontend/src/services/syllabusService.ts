@@ -218,6 +218,18 @@ class SyllabusService {
     return response.data || []
   }
 
+  async deleteDraftVersion(syllabusId: number, versionId: number): Promise<void> {
+    const resp = await apiClient.delete<{
+      deleted_version_id: number
+      deleted_syllabus_id: number | null
+      deleted_attachments: number
+      storage_failures: string[]
+    }>(`/syllabi/${syllabusId}/versions/${versionId}`)
+    if (!resp.success) {
+      throw new Error(resp.message || 'Failed to delete draft')
+    }
+  }
+
   async hodReject(syllabusId: number, reason: string): Promise<Syllabus> {
     const response = await apiClient.post<Syllabus>(`/syllabi/${syllabusId}/hod/reject`, { reason })
     if (!response.success || !response.data) {

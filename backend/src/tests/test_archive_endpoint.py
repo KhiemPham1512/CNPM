@@ -25,9 +25,15 @@ class _FakeSession:
         self._objects = objects
         self.commits = 0
         self.rollbacks = 0
+        self.added = []
 
     def query(self, model):
         return _FakeQuery(model, self)
+
+    def add(self, obj):
+        if hasattr(obj, "log_id") and getattr(obj, "log_id") is None:
+            obj.log_id = 1
+        self.added.append(obj)
 
     def commit(self):
         self.commits += 1
@@ -58,6 +64,7 @@ class ArchiveEndpointTests(unittest.TestCase):
 
     def test_archive_sets_archived_status(self):
         from api.controllers.admin_controller import bp as admin_bp
+        from infrastructure.models.audit_log import AuditLog
         from infrastructure.models.syllabus import Syllabus
         from infrastructure.models.syllabus_version import SyllabusVersion
 
@@ -105,6 +112,7 @@ class ArchiveEndpointTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(version.workflow_status, "ARCHIVED")
         self.assertEqual(syllabus.lifecycle_status, "ARCHIVED")
+        self.assertTrue(any(isinstance(x, AuditLog) and x.action == "ARCHIVE_VERSION" for x in fake_db.added))
 
 
 if __name__ == "__main__":

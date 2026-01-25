@@ -19,6 +19,7 @@ set -euo pipefail
 #   STUDENT_USER  / STUDENT_PASS
 #
 # Optional:
+#   INTERNAL_AI_TOKEN (if set, use internal AI auth for POST /ai/summary)
 #   SUBJECT_ID (default 1)
 #   PROGRAM_ID (default 1)
 
@@ -112,13 +113,21 @@ json_post "/public/syllabi/$SYLLABUS_ID/feedback" "$STUDENT_TOKEN" "{\"content\"
 echo "[demo] feedback submitted"
 
 # AI async job + poll
-JOB_JSON="$(json_post "/ai/summary" "$STUDENT_TOKEN" "{\"version_id\":$VERSION_ID}")"
+if [[ -n "${INTERNAL_AI_TOKEN:-}" ]]; then
+  JOB_JSON="$(curl -sS -X POST "$BACKEND_URL/ai/summary" \
+    -H "X-Internal-AI-Token: $INTERNAL_AI_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d "{\"version_id\":$VERSION_ID}")"
+else
+  # Fallback: try as admin (requires AI_SUMMARY_REQUEST permission for admin role)
+  JOB_JSON="$(json_post "/ai/summary" "$ADMIN_TOKEN" "{\"version_id\":$VERSION_ID}")"
+fi
 JOB_ID="$(echo "$JOB_JSON" | (command -v jq >/dev/null 2>&1 && jq -r '.data.job_id' || python -c "import json,sys; print(json.loads(sys.stdin.read())['data']['job_id'])" ))"
 echo "[demo] ai job created jobId=$JOB_ID (run ai_worker if it stays PENDING)"
 
 for _i in $(seq 1 30); do
   sleep 2
-  J="$(json_get "/ai/jobs/$JOB_ID" "$STUDENT_TOKEN")"
+  J="$(json_get "/ai/jobs/$JOB_ID" "$ADMIN_TOKEN")"
   STATUS="$(echo "$J" | (command -v jq >/dev/null 2>&1 && jq -r '.data.status' || python -c "import json,sys; print(json.loads(sys.stdin.read())['data']['status'])" ))"
   echo "[demo] ai job status=$STATUS"
   if [[ "$STATUS" == "SUCCEEDED" ]]; then

@@ -139,7 +139,6 @@ export function FloatingChatWidget() {
     if (mode !== 'compare') return
     if (!syllabusId) return
     void loadVersions(syllabusId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, syllabusId])
 
   const send = async () => {

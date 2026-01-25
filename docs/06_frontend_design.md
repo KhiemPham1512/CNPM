@@ -45,6 +45,21 @@ Frontend SMD là SPA viết bằng **React 18 + TypeScript**, build bằng **Vit
 
 ---
 
+## 5.1 Delete Draft (LECTURER owner only)
+
+- UI “Delete Draft” hiển thị ở `Syllabus Detail` khi:
+  - role có `LECTURER`
+  - user hiện tại là owner của syllabus
+  - status = `DRAFT`
+- Click → confirm modal “Delete draft?” (Cancel / Delete)
+- API:
+  - `DELETE /syllabi/:syllabusId/versions/:versionId` (xóa draft version hiện tại + cleanup attachments)
+- Sau khi xóa:
+  - redirect về danh sách syllabi
+  - hiển thị message “Draft deleted”
+
+---
+
 ## 6. Floating AI Chatbox
 
 - Chatbox dạng floating widget (bottom-right) hiển thị trên toàn bộ authenticated pages (`/app/*`), không hiển thị ở `/login`.

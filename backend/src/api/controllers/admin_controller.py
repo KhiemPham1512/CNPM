@@ -505,6 +505,8 @@ def archive_version(version_id: int) -> Tuple[Response, int]:
     try:
         from infrastructure.models.syllabus_version import SyllabusVersion
         from infrastructure.models.syllabus import Syllabus as SyllabusModel
+        from infrastructure.models.audit_log import AuditLog
+        from datetime import datetime, timezone
         
         version = db.query(SyllabusVersion).filter_by(version_id=version_id).first()
         if not version:
@@ -524,6 +526,24 @@ def archive_version(version_id: int) -> Tuple[Response, int]:
         syllabus = db.query(SyllabusModel).filter_by(syllabus_id=version.syllabus_id).first()
         if syllabus and syllabus.current_version_id == version_id:
             syllabus.lifecycle_status = 'ARCHIVED'
+
+        # Audit log (best effort; same transaction)
+        try:
+            actor_user_id = get_user_id_from_token()
+            if actor_user_id:
+                db.add(
+                    AuditLog(
+                        actor_user_id=actor_user_id,
+                        action="ARCHIVE_VERSION",
+                        entity_name="SyllabusVersion",
+                        entity_id=str(version_id),
+                        detail=f"endpoint={request.path}; status=ARCHIVED",
+                        created_at=datetime.now(timezone.utc),
+                    )
+                )
+        except Exception:
+            # Do not fail archive if audit log insert fails
+            pass
 
         db.commit()
 

@@ -18,6 +18,7 @@ $ErrorActionPreference = "Stop"
 #   STUDENT_USER  / STUDENT_PASS
 #
 # Optional:
+#   INTERNAL_AI_TOKEN (if set, use internal AI auth for POST /ai/summary)
 #   SUBJECT_ID (default 1)
 #   PROGRAM_ID (default 1)
 
@@ -107,14 +108,20 @@ PostJson "/public/syllabi/$syllabusId/feedback" $studentToken @{ content = "Demo
 Write-Host "[demo] feedback submitted"
 
 # 10) Trigger AI summary job + poll status
-$jobResp = PostJson "/ai/summary" $studentToken @{ version_id = $versionId }
+$jobBody = @{ version_id = $versionId } | ConvertTo-Json
+if ($env:INTERNAL_AI_TOKEN) {
+  $jobResp = Invoke-RestMethod -Method Post -Uri "$backendUrl/ai/summary" -Headers @{ "X-Internal-AI-Token" = $env:INTERNAL_AI_TOKEN } -Body $jobBody -ContentType "application/json"
+} else {
+  # Fallback: try as admin (requires AI_SUMMARY_REQUEST permission for admin role)
+  $jobResp = Invoke-RestMethod -Method Post -Uri "$backendUrl/ai/summary" -Headers @{ Authorization = "Bearer $adminToken" } -Body $jobBody -ContentType "application/json"
+}
 $jobId = $jobResp.data.job_id
 Write-Host "[demo] ai job created jobId=$jobId (run ai_worker if it stays PENDING)"
 
 $deadline = (Get-Date).AddSeconds(60)
 while ((Get-Date) -lt $deadline) {
   Start-Sleep -Seconds 2
-  $job = GetJson "/ai/jobs/$jobId" $studentToken
+  $job = GetJson "/ai/jobs/$jobId" $adminToken
   $status = $job.data.status
   Write-Host "[demo] ai job status=$status"
   if ($status -eq "SUCCEEDED") {

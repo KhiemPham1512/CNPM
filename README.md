@@ -138,6 +138,9 @@ They will exercise:
 
 Notes:
 - If the AI job stays `PENDING`, run the worker in another terminal:
+- AI summary endpoint is permission-protected. For the demo scripts:
+  - Set `INTERNAL_AI_TOKEN` (recommended) to let the script call `POST /ai/summary` using internal AI auth, then poll as admin.
+  - Or omit it and ensure the admin role has `AI_SUMMARY_REQUEST` permission in your seed data.
 
 ```powershell
 cd backend\src

@@ -7,8 +7,8 @@ export function NotificationCenterPage() {
   const { state, loadNotifications, markAsRead, markAllAsRead } = useNotifications()
 
   useEffect(() => {
-    loadNotifications()
-  }, [])
+    void loadNotifications()
+  }, [loadNotifications])
 
   return (
     <div className="space-y-6">

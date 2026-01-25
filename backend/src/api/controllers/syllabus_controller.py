@@ -1,7 +1,9 @@
 import logging
 from typing import Tuple
 
-from flask import Blueprint, Response, jsonify, request
+from datetime import datetime, timezone
+
+from flask import Blueprint, Response, jsonify, request, current_app
 from sqlalchemy.exc import IntegrityError
 
 from api.schemas.syllabus import SyllabusCreateSchema, SyllabusResponseSchema, SyllabusUpdateSchema
@@ -26,6 +28,23 @@ bp = Blueprint('syllabus', __name__, url_prefix='/syllabi')
 create_schema = SyllabusCreateSchema()
 update_schema = SyllabusUpdateSchema()
 response_schema = SyllabusResponseSchema()
+
+def _audit(db, actor_user_id: int, action: str, entity_name: str, entity_id: str, detail: str = "") -> None:
+    from infrastructure.models.audit_log import AuditLog
+
+    enriched_detail = f"endpoint={request.path}"
+    if detail:
+        enriched_detail = f"{enriched_detail}; {detail}"
+
+    log = AuditLog(
+        actor_user_id=actor_user_id,
+        action=action,
+        entity_name=entity_name,
+        entity_id=str(entity_id),
+        detail=enriched_detail[:2000],
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(log)
 
 
 @bp.route('/', methods=['GET'])
@@ -201,6 +220,162 @@ def list_syllabus_versions(syllabus_id: int) -> Tuple[Response, int]:
             return error_response('Database service temporarily unavailable', 503)
         return error_response('Failed to retrieve syllabus versions', 500)
 
+
+@bp.route('/<int:syllabus_id>/versions/<int:version_id>', methods=['DELETE'])
+@token_required
+@role_required(ROLE_LECTURER)
+def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, int]:
+    """
+    Delete a draft syllabus version (LECTURER owner only).
+    - Only allowed when version.workflow_status == DRAFT and version is the current version.
+    - Cleans up dependent rows and attachments.
+    ---
+    delete:
+      summary: Delete a draft syllabus version (LECTURER owner only)
+      security:
+        - Bearer: []
+      tags:
+        - Syllabi
+      parameters:
+        - name: syllabus_id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: version_id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        200: { description: Draft deleted }
+        401: { description: Unauthorized }
+        403: { description: Forbidden }
+        404: { description: Not found }
+        409: { description: Invalid workflow state }
+    """
+    db = get_db_session()
+    try:
+        user_id = get_user_id_from_token()
+        if not user_id:
+            return error_response('User not authenticated', 401)
+
+        from infrastructure.models.syllabus import Syllabus as SyllabusModel
+        from infrastructure.models.syllabus_version import SyllabusVersion as SyllabusVersionModel
+        from infrastructure.models.file_asset import FileAsset
+        from infrastructure.models.review_comment import ReviewComment
+        from infrastructure.models.review_round import ReviewRound
+        from infrastructure.models.workflow_action import WorkflowAction
+        from infrastructure.models.ai_summary import AiSummary
+        from infrastructure.models.ai_job import AiJob
+        from infrastructure.models.feedback import Feedback
+        from infrastructure.models.syllabus_section import SyllabusSection
+        from infrastructure.models.assessment_item import AssessmentItem
+        from infrastructure.models.clo import Clo
+        from infrastructure.models.clo_plo_map import CloPloMap
+
+        syllabus = db.query(SyllabusModel).filter_by(syllabus_id=syllabus_id).first()
+        if not syllabus:
+            return not_found_response('Syllabus not found')
+
+        # Owner check (lecturer deleting own draft only)
+        if syllabus.owner_lecturer_id != user_id:
+            return error_response("You don't have permission to delete this draft", 403)
+
+        version = (
+            db.query(SyllabusVersionModel)
+            .filter_by(version_id=version_id, syllabus_id=syllabus_id)
+            .first()
+        )
+        if not version:
+            return not_found_response('Syllabus version not found')
+
+        # Must be current version
+        if syllabus.current_version_id != version_id:
+            return error_response('Only the current DRAFT version can be deleted', 409)
+        if version.workflow_status != 'DRAFT':
+            return error_response('Only DRAFT versions can be deleted', 409)
+
+        # Attachments cleanup (best-effort storage delete)
+        file_storage_enabled = current_app.config.get('FILE_STORAGE_ENABLED', False)
+        storage_failures = []
+
+        storage = None
+        if file_storage_enabled:
+            try:
+                from infrastructure.services.supabase_storage import get_supabase_storage_service
+
+                storage = get_supabase_storage_service()
+            except Exception as e:
+                storage = None
+                storage_failures.append(f"storage_init_failed:{str(e)[:200]}")
+
+        file_assets = db.query(FileAsset).filter_by(syllabus_version_id=version_id).all()
+        for fa in file_assets:
+            if storage is not None:
+                try:
+                    storage.delete_object(fa.object_path)
+                except Exception as e:
+                    storage_failures.append(f"delete_object_failed:file_id={fa.file_id}")
+            try:
+                db.delete(fa)
+            except Exception:
+                pass
+
+        # Dependent rows cleanup (order matters: comments -> rounds -> sections)
+        db.query(ReviewComment).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(ReviewRound).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(WorkflowAction).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(AiSummary).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(AiJob).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(Feedback).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(AssessmentItem).filter_by(version_id=version_id).delete(synchronize_session=False)
+
+        clos = db.query(Clo).filter_by(version_id=version_id).all()
+        clo_ids = [c.clo_id for c in clos]
+        if clo_ids:
+            try:
+                db.query(CloPloMap).filter(CloPloMap.clo_id.in_(clo_ids)).delete(synchronize_session=False)
+            except Exception:
+                # Best-effort; constraints will surface if needed
+                pass
+        db.query(Clo).filter_by(version_id=version_id).delete(synchronize_session=False)
+        db.query(SyllabusSection).filter_by(version_id=version_id).delete(synchronize_session=False)
+
+        # Decide if syllabus should also be deleted (draft-only)
+        version_count = db.query(SyllabusVersionModel).filter_by(syllabus_id=syllabus_id).count()
+
+        # Break FK cycle before deleting version
+        syllabus.current_version_id = None
+
+        db.delete(version)
+
+        if version_count <= 1:
+            db.delete(syllabus)
+
+        _audit(
+            db,
+            actor_user_id=user_id,
+            action="DELETE_DRAFT_VERSION",
+            entity_name="syllabus_version",
+            entity_id=str(version_id),
+            detail=f"syllabus_id={syllabus_id}; storage_failures={len(storage_failures)}",
+        )
+
+        db.commit()
+
+        data = {
+            "deleted_version_id": version_id,
+            "deleted_syllabus_id": syllabus_id if version_count <= 1 else None,
+            "deleted_attachments": len(file_assets),
+            "storage_failures": storage_failures[:10],  # cap
+        }
+        return success_response(data=data, message='Draft deleted')
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.exception(f"Error deleting draft version syllabus_id={syllabus_id} version_id={version_id}: {e}")
+        return error_response('Failed to delete draft', 500)
 
 @bp.route('/', methods=['POST'])
 @token_required

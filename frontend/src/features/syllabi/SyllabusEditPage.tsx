@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -47,17 +47,7 @@ export function SyllabusEditPage() {
   const subjectId = watch('subject_id')
   const programId = watch('program_id')
 
-  useEffect(() => {
-    if (id) {
-      loadSyllabus(parseInt(id))
-    }
-  }, [id])
-
-  useEffect(() => {
-    loadDropdownData()
-  }, [])
-
-  const loadDropdownData = async () => {
+  const loadDropdownData = useCallback(async () => {
     try {
       setLoadingData(true)
       const [subjectsData, programsData] = await Promise.all([
@@ -71,9 +61,9 @@ export function SyllabusEditPage() {
     } finally {
       setLoadingData(false)
     }
-  }
+  }, [])
 
-  const loadSyllabus = async (syllabusId: number) => {
+  const loadSyllabus = useCallback(async (syllabusId: number) => {
     setLoading(true)
     setError(null)
     try {
@@ -104,7 +94,17 @@ export function SyllabusEditPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [state.roles, state.user?.user_id, reset])
+
+  useEffect(() => {
+    if (id) {
+      void loadSyllabus(parseInt(id))
+    }
+  }, [id, loadSyllabus])
+
+  useEffect(() => {
+    void loadDropdownData()
+  }, [loadDropdownData])
 
   const onSubmit = async (data: EditFormData) => {
     if (!id) return

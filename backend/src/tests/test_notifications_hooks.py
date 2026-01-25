@@ -116,6 +116,133 @@ class NotificationHooksTests(unittest.TestCase):
 
         self.assertIn(("role", "HOD", "Syllabus submitted for review"), _NotifySpy.calls)
 
+    def test_hod_approve_notifies_owner_and_aa(self):
+        from services.syllabus_service import SyllabusService
+        from infrastructure.models.syllabus_version import SyllabusVersion
+
+        syllabus = SimpleNamespace(
+            syllabus_id=1,
+            owner_lecturer_id=10,
+            lifecycle_status="PENDING_REVIEW",
+            current_version_id=99,
+        )
+        version = SyllabusVersion(
+            version_id=99,
+            syllabus_id=1,
+            academic_year="2025-2026",
+            version_no=1,
+            workflow_status="PENDING_REVIEW",
+            submitted_at=None,
+            approved_at=None,
+            published_at=None,
+            created_by=10,
+            created_at=None,
+        )
+
+        sess = _FakeSession({"SyllabusVersion": version})
+        svc = SyllabusService(repository=_Repo(syllabus), session=sess)
+
+        with patch("services.syllabus_service.NotificationService", _NotifySpy):
+            svc.hod_approve(syllabus_id=1, role="HOD")
+
+        self.assertIn(("user", 10, "Syllabus approved by HOD"), _NotifySpy.calls)
+        self.assertIn(("role", "AA", "Syllabus pending AA approval"), _NotifySpy.calls)
+
+    def test_hod_reject_notifies_owner(self):
+        from services.syllabus_service import SyllabusService
+        from infrastructure.models.syllabus_version import SyllabusVersion
+
+        syllabus = SimpleNamespace(
+            syllabus_id=1,
+            owner_lecturer_id=10,
+            lifecycle_status="PENDING_REVIEW",
+            current_version_id=99,
+        )
+        version = SyllabusVersion(
+            version_id=99,
+            syllabus_id=1,
+            academic_year="2025-2026",
+            version_no=1,
+            workflow_status="PENDING_REVIEW",
+            submitted_at=None,
+            approved_at=None,
+            published_at=None,
+            created_by=10,
+            created_at=None,
+        )
+
+        sess = _FakeSession({"SyllabusVersion": version})
+        svc = SyllabusService(repository=_Repo(syllabus), session=sess)
+
+        with patch("services.syllabus_service.NotificationService", _NotifySpy):
+            svc.hod_reject(syllabus_id=1, role="HOD", reason="Needs changes")
+
+        self.assertIn(("user", 10, "Syllabus rejected by HOD"), _NotifySpy.calls)
+
+    def test_aa_approve_notifies_owner_and_hod(self):
+        from services.syllabus_service import SyllabusService
+        from infrastructure.models.syllabus_version import SyllabusVersion
+
+        syllabus = SimpleNamespace(
+            syllabus_id=1,
+            owner_lecturer_id=10,
+            lifecycle_status="PENDING_APPROVAL",
+            current_version_id=99,
+        )
+        version = SyllabusVersion(
+            version_id=99,
+            syllabus_id=1,
+            academic_year="2025-2026",
+            version_no=1,
+            workflow_status="PENDING_APPROVAL",
+            submitted_at=None,
+            approved_at=None,
+            published_at=None,
+            created_by=10,
+            created_at=None,
+        )
+
+        sess = _FakeSession({"SyllabusVersion": version})
+        svc = SyllabusService(repository=_Repo(syllabus), session=sess)
+
+        with patch("services.syllabus_service.NotificationService", _NotifySpy):
+            svc.aa_approve(syllabus_id=1, role="AA")
+
+        self.assertIn(("user", 10, "Syllabus approved by AA"), _NotifySpy.calls)
+        self.assertIn(("role", "HOD", "Syllabus approved by AA"), _NotifySpy.calls)
+
+    def test_aa_reject_notifies_owner_and_hod(self):
+        from services.syllabus_service import SyllabusService
+        from infrastructure.models.syllabus_version import SyllabusVersion
+
+        syllabus = SimpleNamespace(
+            syllabus_id=1,
+            owner_lecturer_id=10,
+            lifecycle_status="PENDING_APPROVAL",
+            current_version_id=99,
+        )
+        version = SyllabusVersion(
+            version_id=99,
+            syllabus_id=1,
+            academic_year="2025-2026",
+            version_no=1,
+            workflow_status="PENDING_APPROVAL",
+            submitted_at=None,
+            approved_at=None,
+            published_at=None,
+            created_by=10,
+            created_at=None,
+        )
+
+        sess = _FakeSession({"SyllabusVersion": version})
+        svc = SyllabusService(repository=_Repo(syllabus), session=sess)
+
+        with patch("services.syllabus_service.NotificationService", _NotifySpy):
+            svc.aa_reject(syllabus_id=1, role="AA", reason="Not aligned with guidelines")
+
+        self.assertIn(("user", 10, "Syllabus rejected by AA"), _NotifySpy.calls)
+        self.assertIn(("role", "HOD", "Syllabus rejected by AA"), _NotifySpy.calls)
+
     def test_publish_notifies_owner_and_subscribers(self):
         from services.syllabus_service import SyllabusService
         from infrastructure.models.syllabus_version import SyllabusVersion
@@ -147,6 +274,37 @@ class NotificationHooksTests(unittest.TestCase):
 
         self.assertIn(("user", 10, "Syllabus published"), _NotifySpy.calls)
         self.assertIn(("subs", 1, "Syllabus published"), _NotifySpy.calls)
+
+    def test_unpublish_notifies_owner(self):
+        from services.syllabus_service import SyllabusService
+        from infrastructure.models.syllabus_version import SyllabusVersion
+
+        syllabus = SimpleNamespace(
+            syllabus_id=1,
+            owner_lecturer_id=10,
+            lifecycle_status="PUBLISHED",
+            current_version_id=99,
+        )
+        version = SyllabusVersion(
+            version_id=99,
+            syllabus_id=1,
+            academic_year="2025-2026",
+            version_no=1,
+            workflow_status="PUBLISHED",
+            submitted_at=None,
+            approved_at=None,
+            published_at=None,
+            created_by=10,
+            created_at=None,
+        )
+
+        sess = _FakeSession({"SyllabusVersion": version})
+        svc = SyllabusService(repository=_Repo(syllabus), session=sess)
+
+        with patch("services.syllabus_service.NotificationService", _NotifySpy):
+            svc.unpublish(syllabus_id=1, role="ADMIN")
+
+        self.assertIn(("user", 10, "Syllabus unpublished"), _NotifySpy.calls)
 
 
 if __name__ == "__main__":
