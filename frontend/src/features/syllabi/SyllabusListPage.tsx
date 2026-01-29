@@ -19,12 +19,12 @@ export function SyllabusListPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [showMineOnly, setShowMineOnly] = useState(false)
   const [sort, setSort] = useState<'recent' | 'oldest' | 'status' | 'id'>('recent')
-  
+
   const isLecturer = state.roles.includes('LECTURER')
   const isOwner = (syllabus: Syllabus) => syllabus.owner_lecturer_id === state.user?.user_id
-  const canEditSyllabus = (syllabus: Syllabus) => 
-    syllabus.lifecycle_status === 'DRAFT' && 
-    isLecturer && 
+  const canEditSyllabus = (syllabus: Syllabus) =>
+    syllabus.lifecycle_status === 'DRAFT' &&
+    isLecturer &&
     isOwner(syllabus)
 
   const loadSyllabi = useCallback(async () => {
@@ -51,10 +51,11 @@ export function SyllabusListPage() {
     // Filter by search query (search in syllabus_id, subject_id, program_id)
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase()
-      filtered = filtered.filter(s => 
+      filtered = filtered.filter(s =>
         s.syllabus_id.toString().includes(query) ||
-        s.subject_id.toString().includes(query) ||
-        s.program_id.toString().includes(query)
+        (s.subject_name || '').toLowerCase().includes(query) ||
+        (s.program_name || '').toLowerCase().includes(query) ||
+        (s.owner_name || '').toLowerCase().includes(query)
       )
     }
 
@@ -101,7 +102,7 @@ export function SyllabusListPage() {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-6">
               <Input
-                placeholder="Search by syllabus / subject / program ID..."
+                placeholder="Search by syllabus ID or names..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -197,11 +198,11 @@ export function SyllabusListPage() {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm text-gray-500">Syllabus</p>
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      #{s.syllabus_id}
+                    <h3 className="text-lg font-semibold text-gray-900 leading-tight">
+                      {s.subject_name || `Syllabus #${s.syllabus_id}`}
                     </h3>
                     <p className="text-sm text-gray-600 mt-1">
-                      Subject {s.subject_id} • Program {s.program_id}
+                      {s.program_name || `Program ${s.program_id}`}
                     </p>
                   </div>
                   <div className="shrink-0">
@@ -211,7 +212,7 @@ export function SyllabusListPage() {
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div className="text-gray-600">
-                    <span className="text-gray-500">Owner:</span> {s.owner_lecturer_id}
+                    <span className="text-gray-500">Owner:</span> {s.owner_name || s.owner_lecturer_id}
                   </div>
                   <div className="text-gray-600 text-right">
                     <span className="text-gray-500">Created:</span> {formatDate(s.created_at)}

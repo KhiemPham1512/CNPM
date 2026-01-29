@@ -275,6 +275,7 @@ def update_user_status(user_id: int) -> Tuple[Response, int]:
 
 @bp.route('/<int:user_id>', methods=['DELETE'])
 @token_required
+@role_required('ADMIN')
 def delete_user(user_id: int) -> Tuple[Response, int]:
     """
     Delete a user by id

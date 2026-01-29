@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { syllabusService } from '../../services/syllabusService'
 import { subjectService, Subject } from '../../services/subjectService'
 import { programService, Program } from '../../services/programService'
@@ -29,7 +29,10 @@ type EditFormData = z.infer<typeof editSchema>
 
 export function SyllabusDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
   const { state } = useAuth()
+  // When arriving from Create Draft (?version=...), show Attachments tab by default
+  const defaultTab = searchParams.get('version') ? 'attachments' : undefined
   const [syllabus, setSyllabus] = useState<Syllabus | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -43,7 +46,7 @@ export function SyllabusDetailPage() {
     steps: Array<{ code: string; label: string; order: number }>
     current_step_index: number
   } | null>(null)
-  
+
   // Data for dropdowns in edit modal
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
@@ -70,7 +73,7 @@ export function SyllabusDetailPage() {
       const data = await syllabusService.getById(syllabusId)
       setSyllabus(data)
       setError(null)
-      
+
       // Load workflow info if user is not STUDENT and syllabus has version
       if (data && data.current_version_id && !state.roles.includes('STUDENT')) {
         try {
@@ -260,21 +263,20 @@ export function SyllabusDetailPage() {
   }
 
   const isOwner = syllabus?.owner_lecturer_id === state.user?.user_id
-  const canEdit = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT && 
-    state.roles.includes('LECTURER') && 
+  const canEdit = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT &&
+    state.roles.includes('LECTURER') &&
     isOwner
-  const canSubmit = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT && 
-    state.roles.includes('LECTURER') && 
+  const canSubmit = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT &&
+    state.roles.includes('LECTURER') &&
     isOwner
   const canDeleteDraft = syllabus?.lifecycle_status === WORKFLOW_STATUS.DRAFT &&
-    state.roles.includes('LECTURER') &&
-    isOwner &&
-    !!syllabus?.current_version_id
+    !!syllabus?.current_version_id &&
+    (state.roles.includes('ADMIN') || (state.roles.includes('LECTURER') && isOwner))
   const canApprove1 = syllabus?.lifecycle_status === 'PENDING_REVIEW' && state.roles.includes('HOD')
   const canApprove2 = syllabus?.lifecycle_status === 'PENDING_APPROVAL' && state.roles.includes('AA')
-  const canPublish = syllabus?.lifecycle_status === 'APPROVED' && 
+  const canPublish = syllabus?.lifecycle_status === 'APPROVED' &&
     (state.roles.includes('PRINCIPAL') || state.roles.includes('ADMIN'))
-  const canUnpublish = syllabus?.lifecycle_status === 'PUBLISHED' && 
+  const canUnpublish = syllabus?.lifecycle_status === 'PUBLISHED' &&
     (state.roles.includes('PRINCIPAL') || state.roles.includes('ADMIN'))
 
   if (loading) {
@@ -313,10 +315,12 @@ export function SyllabusDetailPage() {
       window.location.href = '/app/syllabi'
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to delete draft'
-      if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('forbidden')) {
-        alert("You don't have permission")
+      if (msg.toLowerCase().includes('required roles') && msg.toLowerCase().includes('lecturer')) {
+        alert('Chỉ tài khoản Giảng viên (LECTURER) hoặc Admin mới có thể xóa bản nháp. Vui lòng đăng nhập đúng vai trò hoặc nhờ Admin gán quyền.')
+      } else if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('forbidden')) {
+        alert("Bạn không có quyền xóa bản nháp này.")
       } else if (msg.toLowerCase().includes('draft')) {
-        alert('Only DRAFT can be deleted')
+        alert('Chỉ phiên bản DRAFT mới có thể xóa.')
       } else {
         alert(msg)
       }
@@ -335,9 +339,9 @@ export function SyllabusDetailPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
               { k: 'Syllabus ID', v: syllabus.syllabus_id },
-              { k: 'Subject ID', v: syllabus.subject_id },
-              { k: 'Program ID', v: syllabus.program_id },
-              { k: 'Lecturer ID', v: syllabus.owner_lecturer_id },
+              { k: 'Subject', v: syllabus.subject_name || `ID: ${syllabus.subject_id}` },
+              { k: 'Program', v: syllabus.program_name || `ID: ${syllabus.program_id}` },
+              { k: 'Lecturer', v: syllabus.owner_name || `ID: ${syllabus.owner_lecturer_id}` },
               { k: 'Created', v: formatDateTime(syllabus.created_at) },
               { k: 'Current Version ID', v: syllabus.current_version_id || 'N/A' },
             ].map((row) => (
@@ -382,7 +386,7 @@ export function SyllabusDetailPage() {
       label: 'Attachments',
       content: syllabus.current_version_id ? (
         <div className="card p-6">
-          <VersionAttachments 
+          <VersionAttachments
             versionId={syllabus.current_version_id}
             syllabusStatus={syllabus.lifecycle_status}
             syllabusOwnerId={syllabus.owner_lecturer_id}
@@ -400,8 +404,12 @@ export function SyllabusDetailPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Syllabus #{syllabus.syllabus_id}</h1>
-          <p className="text-gray-600">Subject {syllabus.subject_id} • Program {syllabus.program_id}</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">
+            {syllabus.subject_name || `Syllabus #${syllabus.syllabus_id}`}
+          </h1>
+          <p className="text-gray-600">
+            {syllabus.program_name || `Program ${syllabus.program_id}`} • {syllabus.owner_name || `Lecturer ${syllabus.owner_lecturer_id}`}
+          </p>
         </div>
         <StatusBadge status={syllabus.lifecycle_status} />
       </div>
@@ -476,7 +484,7 @@ export function SyllabusDetailPage() {
           )}
         </div>
 
-        <Tabs tabs={tabs} />
+        <Tabs tabs={tabs} defaultTab={defaultTab} />
       </div>
 
       {/* Edit Modal */}

@@ -7,6 +7,7 @@ Follows Clean Architecture - controller only parses requests and returns respons
 """
 import logging
 from typing import Tuple
+from datetime import datetime, timezone
 from werkzeug.utils import secure_filename
 
 from flask import Blueprint, Response, request, current_app
@@ -21,6 +22,23 @@ from domain.exceptions import UnauthorizedException, ValidationException
 logger = logging.getLogger(__name__)
 
 bp = Blueprint('file', __name__, url_prefix='/files')
+
+
+def _audit(db, actor_user_id: int, action: str, entity_name: str, entity_id: str, detail: str = "") -> None:
+    """Write audit log entry for file operations."""
+    from infrastructure.models.audit_log import AuditLog
+    enriched = f"endpoint={request.path}"
+    if detail:
+        enriched = f"{enriched}; {detail}"
+    log = AuditLog(
+        actor_user_id=actor_user_id,
+        action=action,
+        entity_name=entity_name,
+        entity_id=str(entity_id),
+        detail=enriched[:2000],
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(log)
 
 
 @bp.route('/health', methods=['GET'])
@@ -246,21 +264,21 @@ def upload_file() -> Tuple[Response, int]:
         if file.filename == '':
             return error_response('No file selected', 400)
         
-        # Validate file extension
+        # Validate file extension (422 Unprocessable Entity for invalid type)
         if not allowed_file(file.filename):
             return error_response(
                 f'File type not allowed. Allowed types: {", ".join(ALLOWED_EXTENSIONS)}',
-                400
+                422
             )
         
-        # Get syllabus_version_id from form
-        if 'syllabus_version_id' not in request.form:
-            return error_response('syllabus_version_id is required', 400)
-        
+        # Get version_id from form (accept version_id or syllabus_version_id)
+        version_id_raw = request.form.get('version_id') or request.form.get('syllabus_version_id')
+        if not version_id_raw:
+            return error_response('version_id or syllabus_version_id is required', 400)
         try:
-            syllabus_version_id = int(request.form['syllabus_version_id'])
+            syllabus_version_id = int(version_id_raw)
         except ValueError:
-            return error_response('syllabus_version_id must be an integer', 400)
+            return error_response('version_id must be an integer', 400)
         
         # Get current user
         user_id = get_user_id_from_token()
@@ -284,10 +302,10 @@ def upload_file() -> Tuple[Response, int]:
                 413  # Payload Too Large
             )
         
-        # Get MIME type
+        # Get MIME type (422 for invalid type)
         mime_type = file.content_type or get_mime_type(file.filename)
         if mime_type not in ALLOWED_MIME_TYPES:
-            return error_response(f'MIME type not allowed: {mime_type}', 400)
+            return error_response(f'MIME type not allowed: {mime_type}', 422)
         
         # Secure filename
         original_filename = secure_filename(file.filename)
@@ -310,20 +328,36 @@ def upload_file() -> Tuple[Response, int]:
             display_name=display_name
         )
         
-        # Convert domain model to response format
+        # Convert domain model to response format (object_key = object_path for API consistency)
         file_data_dict = {
             'file_id': file_asset.file_id,
             'syllabus_version_id': file_asset.syllabus_version_id,
+            'version_id': file_asset.syllabus_version_id,
             'original_filename': file_asset.original_filename,
+            'filename': file_asset.original_filename,
             'display_name': file_asset.display_name,
             'bucket': file_asset.bucket,
             'object_path': file_asset.object_path,
+            'object_key': file_asset.object_path,
             'mime_type': file_asset.mime_type,
+            'content_type': file_asset.mime_type,
             'size_bytes': file_asset.size_bytes,
+            'size': file_asset.size_bytes,
             'uploaded_by': file_asset.uploaded_by,
-            'created_at': file_asset.created_at
+            'created_by': file_asset.uploaded_by,
+            'created_at': file_asset.created_at,
         }
         
+        _audit(
+            db,
+            actor_user_id=user_id,
+            action='FILE_UPLOAD',
+            entity_name='file_asset',
+            entity_id=str(file_asset.file_id),
+            detail=f"version_id={syllabus_version_id}; object_path={file_asset.object_path}",
+        )
+        db.commit()
+
         return success_response(data=file_data_dict, message='File uploaded successfully', status_code=201)
         
     except ValueError as e:
@@ -332,13 +366,16 @@ def upload_file() -> Tuple[Response, int]:
         if 'not found' in error_msg.lower():
             return not_found_response(error_msg)
         return error_response(error_msg, 400)
+    except ValidationException as e:
+        # Business rule violations (e.g. version not DRAFT)
+        return error_response(str(e), 409)
     except UnauthorizedException as e:
         # Authorization errors from service layer (defense-in-depth)
         return error_response(str(e), 403)
     except Exception as e:
         # Generic catch for unexpected errors
         logger.exception(f"Unexpected error uploading file: {e}")
-        return error_response('File upload failed', 500)
+        return error_response(f'File upload failed: {str(e)}', 500)
 
 
 @bp.route('/<int:file_id>/signed-url', methods=['GET'])
@@ -366,7 +403,7 @@ def get_signed_url(file_id: int) -> Tuple[Response, int]:
           schema:
             type: integer
             default: 3600
-          description: URL expiration time in seconds (default: 3600)
+          description: "URL expiration time in seconds (default: 3600)"
       responses:
         200:
           description: Signed URL generated successfully
@@ -510,18 +547,24 @@ def get_file_metadata(file_id: int) -> Tuple[Response, int]:
         if not file_asset:
             return not_found_response(f'File {file_id} not found')
         
-        # Convert domain model to response format
+        # Convert domain model to response format (object_key for API consistency)
         file_data_dict = {
             'file_id': file_asset.file_id,
             'syllabus_version_id': file_asset.syllabus_version_id,
+            'version_id': file_asset.syllabus_version_id,
             'original_filename': file_asset.original_filename,
+            'filename': file_asset.original_filename,
             'display_name': file_asset.display_name,
             'bucket': file_asset.bucket,
             'object_path': file_asset.object_path,
+            'object_key': file_asset.object_path,
             'mime_type': file_asset.mime_type,
+            'content_type': file_asset.mime_type,
             'size_bytes': file_asset.size_bytes,
+            'size': file_asset.size_bytes,
             'uploaded_by': file_asset.uploaded_by,
-            'created_at': file_asset.created_at
+            'created_by': file_asset.uploaded_by,
+            'created_at': file_asset.created_at,
         }
         
         return success_response(data=file_data_dict, message='File metadata retrieved successfully')
@@ -593,19 +636,25 @@ def list_files_by_version(version_id: int) -> Tuple[Response, int]:
         file_service = container.file_service(db)
         files = file_service.list_files_by_version(version_id, user_id=user_id, user_roles=user_roles)
         
-        # Convert domain models to response format
+        # Convert domain models to response format (object_key for API consistency)
         files_data = [
             {
                 'file_id': f.file_id,
                 'syllabus_version_id': f.syllabus_version_id,
+                'version_id': f.syllabus_version_id,
                 'original_filename': f.original_filename,
+                'filename': f.original_filename,
                 'display_name': f.display_name,
                 'bucket': f.bucket,
                 'object_path': f.object_path,
+                'object_key': f.object_path,
                 'mime_type': f.mime_type,
+                'content_type': f.mime_type,
                 'size_bytes': f.size_bytes,
+                'size': f.size_bytes,
                 'uploaded_by': f.uploaded_by,
-                'created_at': f.created_at
+                'created_by': f.uploaded_by,
+                'created_at': f.created_at,
             }
             for f in files
         ]
@@ -903,12 +952,24 @@ def delete_file(file_id: int) -> Tuple[Response, int]:
         user_roles = get_user_roles(user_id, db)
         
         file_service = container.file_service(db)
+        # Get file metadata before delete for audit
+        file_asset = file_service.get_file_metadata(file_id, user_id=user_id, user_roles=user_roles)
         file_service.delete_file(
             file_id=file_id,
             user_id=user_id,
             user_roles=user_roles
         )
-        
+        if file_asset:
+            _audit(
+                db,
+                actor_user_id=user_id,
+                action='FILE_DELETE',
+                entity_name='file_asset',
+                entity_id=str(file_id),
+                detail=f"version_id={file_asset.syllabus_version_id}; object_path={file_asset.object_path}",
+            )
+            db.commit()
+
         return success_response(message='File deleted successfully')
         
     except ValueError as e:

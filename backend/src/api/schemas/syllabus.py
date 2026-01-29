@@ -21,4 +21,7 @@ class SyllabusResponseSchema(Schema):
     current_version_id = fields.Int(required=False, allow_none=True)
     lifecycle_status = fields.Str(required=True)
     created_at = fields.Raw(required=True)
+    subject_name = fields.Str(dump_only=True)
+    program_name = fields.Str(dump_only=True)
+    owner_name = fields.Str(dump_only=True)
 

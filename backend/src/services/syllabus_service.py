@@ -238,11 +238,12 @@ class SyllabusService:
             if not self.validate_transition(syllabus.lifecycle_status, self.PENDING_REVIEW, role):
                 raise ValidationException(f'Invalid transition from {syllabus.lifecycle_status} to {self.PENDING_REVIEW} for role {role}')
             
-            # Re-check status immediately before commit (concurrency protection)
-            self.session.refresh(syllabus)
-            if syllabus.lifecycle_status != self.DRAFT:
+            # Re-check status immediately before update (concurrency protection)
+            # Fetch fresh from repository to ensure we aren't using stale data
+            fresh_syllabus = self.repository.get_by_id(syllabus_id)
+            if not fresh_syllabus or fresh_syllabus.lifecycle_status != self.DRAFT:
                 raise ValidationException(
-                    f'Cannot submit: syllabus status changed from DRAFT to {syllabus.lifecycle_status}. '
+                    f'Cannot submit: syllabus status is {fresh_syllabus.lifecycle_status if fresh_syllabus else "NOT_FOUND"}, not DRAFT. '
                     f'Please refresh and try again.'
                 )
             
@@ -317,11 +318,11 @@ class SyllabusService:
             if not self.validate_transition(syllabus.lifecycle_status, self.PENDING_APPROVAL, role):
                 raise ValidationException(f'Invalid transition from {syllabus.lifecycle_status} to {self.PENDING_APPROVAL} for role {role}')
             
-            # Re-check status immediately before commit (concurrency protection)
-            self.session.refresh(syllabus)
-            if syllabus.lifecycle_status != self.PENDING_REVIEW:
+            # Re-check status immediately before update (concurrency protection)
+            fresh_syllabus = self.repository.get_by_id(syllabus_id)
+            if not fresh_syllabus or fresh_syllabus.lifecycle_status != self.PENDING_REVIEW:
                 raise ValidationException(
-                    f'Cannot approve: syllabus status changed from PENDING_REVIEW to {syllabus.lifecycle_status}. '
+                    f'Cannot approve: syllabus status is {fresh_syllabus.lifecycle_status if fresh_syllabus else "NOT_FOUND"}, not PENDING_REVIEW. '
                     f'Please refresh and try again.'
                 )
             
@@ -465,11 +466,11 @@ class SyllabusService:
             if not self.validate_transition(syllabus.lifecycle_status, self.APPROVED, role):
                 raise ValidationException(f'Invalid transition from {syllabus.lifecycle_status} to {self.APPROVED} for role {role}')
             
-            # Re-check status immediately before commit (concurrency protection)
-            self.session.refresh(syllabus)
-            if syllabus.lifecycle_status != self.PENDING_APPROVAL:
+            # Re-check status immediately before update (concurrency protection)
+            fresh_syllabus = self.repository.get_by_id(syllabus_id)
+            if not fresh_syllabus or fresh_syllabus.lifecycle_status != self.PENDING_APPROVAL:
                 raise ValidationException(
-                    f'Cannot approve: syllabus status changed from PENDING_APPROVAL to {syllabus.lifecycle_status}. '
+                    f'Cannot approve: syllabus status is {fresh_syllabus.lifecycle_status if fresh_syllabus else "NOT_FOUND"}, not PENDING_APPROVAL. '
                     f'Please refresh and try again.'
                 )
             
@@ -622,11 +623,11 @@ class SyllabusService:
             if not self.validate_transition(syllabus.lifecycle_status, self.PUBLISHED, role):
                 raise ValidationException(f'Invalid transition from {syllabus.lifecycle_status} to {self.PUBLISHED} for role {role}')
             
-            # Re-check status immediately before commit (concurrency protection)
-            self.session.refresh(syllabus)
-            if syllabus.lifecycle_status != self.APPROVED:
+            # Re-check status immediately before update (concurrency protection)
+            fresh_syllabus = self.repository.get_by_id(syllabus_id)
+            if not fresh_syllabus or fresh_syllabus.lifecycle_status != self.APPROVED:
                 raise ValidationException(
-                    f'Cannot publish: syllabus status changed from APPROVED to {syllabus.lifecycle_status}. '
+                    f'Cannot publish: syllabus status is {fresh_syllabus.lifecycle_status if fresh_syllabus else "NOT_FOUND"}, not APPROVED. '
                     f'Please refresh and try again.'
                 )
             

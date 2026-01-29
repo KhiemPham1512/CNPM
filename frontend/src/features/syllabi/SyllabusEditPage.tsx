@@ -29,7 +29,7 @@ export function SyllabusEditPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
-  
+
   // Data for dropdowns
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
@@ -75,8 +75,8 @@ export function SyllabusEditPage() {
 
       // Check ownership and status
       const isOwner = data.owner_lecturer_id === state.user?.user_id
-      const canEdit = data.lifecycle_status === WORKFLOW_STATUS.DRAFT && 
-        state.roles.includes('LECTURER') && 
+      const canEdit = data.lifecycle_status === WORKFLOW_STATUS.DRAFT &&
+        state.roles.includes('LECTURER') &&
         isOwner
 
       if (!canEdit) {
@@ -156,7 +156,7 @@ export function SyllabusEditPage() {
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Edit Syllabus</h1>
         <p className="text-gray-600">Syllabus ID: {syllabus.syllabus_id}</p>
         <p className="text-sm text-gray-500 mt-1">
-          Status: {syllabus.lifecycle_status} | Owner: {syllabus.owner_lecturer_id} (cannot be changed)
+          Status: {syllabus.lifecycle_status} | Owner: {syllabus.owner_name || syllabus.owner_lecturer_id} (cannot be changed)
         </p>
       </div>
 

@@ -22,10 +22,21 @@ Backend SMD là REST API viết bằng **Flask**, theo hướng “Clean Archite
 - `backend/src/services/`: business/application services (transaction boundary)
 - `backend/src/domain/`: domain models/interfaces/constants/exceptions
 - `backend/src/infrastructure/`: SQLAlchemy models, repositories, external services (Supabase)
+  - `repositories/syllabus_repository.py`: Eagerly loads `subject`, `program`, and `owner` to provide descriptive names instead of just IDs.
 
 ---
 
-## 3. Response format chuẩn
+## 3. Data Enhancement (Names vs IDs)
+
+Tất cả syllabus responses đều được bổ sung các trường hiển thị thân thiện:
+- `subject_name`: Tên môn học
+- `program_name`: Tên chương trình đào tạo
+- `owner_name`: Tên giảng viên sở hữu
+Các trường này được tự động map từ quan hệ trong cơ sở dữ liệu qua `SyllabusResponseSchema`.
+
+---
+
+## 4. Response format chuẩn
 
 Backend chuẩn hóa response qua `api/responses.py`:
 - `success_response(...)`

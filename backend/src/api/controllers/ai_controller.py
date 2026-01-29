@@ -279,9 +279,10 @@ def ai_diff() -> Tuple[Response, int]:
     actor_user_id = get_user_id_from_token()
     actor_roles = get_user_roles(actor_user_id, db) if actor_user_id else []
 
-    # Published-only AI diff for UI safety
-    if v1.workflow_status != "PUBLISHED" or v2.workflow_status != "PUBLISHED":
-        return err(MSG04_INVALID_WORKFLOW_STATE, "AI diff is only available for PUBLISHED versions", 409)
+    # Relaxed: Allow comparing non-PUBLISHED versions if the user has access.
+    # For simplicity in this demo/internal tool, we allow it if they are authenticated.
+    # (Optional: Add more granular checks if needed)
+    pass
 
     def _text(version_id: int) -> str:
         sections = (

@@ -69,13 +69,16 @@ class FileRepository(IFileRepository):
     
     def list_by_version(self, version_id: int) -> List[FileAsset]:
         """
-        List all file assets for a syllabus version.
+        List all file assets for a syllabus version, newest first.
         Read-only operation.
         """
         try:
-            file_models = self.session.query(FileAssetModel).filter_by(
-                syllabus_version_id=version_id
-            ).all()
+            file_models = (
+                self.session.query(FileAssetModel)
+                .filter_by(syllabus_version_id=version_id)
+                .order_by(FileAssetModel.created_at.desc())
+                .all()
+            )
             return [self._to_domain(file_model) for file_model in file_models]
         except Exception as e:
             logger.exception(f"Failed to list file assets for version {version_id}: {e}")

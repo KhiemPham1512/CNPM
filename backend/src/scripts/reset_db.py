@@ -40,7 +40,7 @@ from infrastructure.models import (
     syllabus, syllabus_version, syllabus_section,
     plo, clo, clo_plo_map, assessment_item,
     review_round, review_comment, workflow_action,
-    notification, subscription, feedback,
+    notification, subscription, feedback, file_asset,
     ai_job, ai_summary, system_setting, audit_log
 )
 
@@ -79,39 +79,61 @@ def terminate_database_connections(master_engine, db_name):
         with master_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
             sql = text(f"ALTER DATABASE [{db_name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE")
             conn.execute(sql)
-        print("  ✓ Set database to SINGLE_USER mode (terminated connections)")
+        print("  [OK] Set database to SINGLE_USER mode (terminated connections)")
     except ProgrammingError as e:
         if "Cannot open database" in str(e) or "does not exist" in str(e):
-            print(f"  ⚠ Database '{db_name}' does not exist (will be created)")
+            print(f"  [WARN] Database '{db_name}' does not exist (will be created)")
             return
-        print(f"  ⚠ Could not terminate connections: {str(e)[:150]}")
+        print(f"  [WARN] Could not terminate connections: {str(e)[:150]}")
     except Exception as e:
-        print(f"  ⚠ Error terminating connections: {str(e)[:150]}")
+        print(f"  [WARN] Error terminating connections: {str(e)[:150]}")
 
 
 def drop_and_recreate_database(master_engine, db_name):
     """Drop and recreate the database."""
     try:
         terminate_database_connections(master_engine, db_name)
+        # Release the connection that held SINGLE_USER so DROP can succeed
+        master_engine.dispose()
 
         print(f"  Dropping database '{db_name}'...")
         try:
             with master_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
                 drop_sql = text(f"DROP DATABASE IF EXISTS [{db_name}]")
                 conn.execute(drop_sql)
-            print(f"  ✓ Dropped database '{db_name}'")
+            print(f"  [OK] Dropped database '{db_name}'")
         except Exception as e:
-            print(f"  ⚠ Could not drop database (may not exist): {str(e)[:150]}")
+            print(f"  [WARN] Could not drop database (may not exist): {str(e)[:150]}")
 
         print(f"  Creating database '{db_name}'...")
-        with master_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            create_sql = text(f"CREATE DATABASE [{db_name}]")
-            conn.execute(create_sql)
-        print(f"  ✓ Created database '{db_name}'")
-
+        create_ok = False
+        for attempt in range(1, 4):
+            try:
+                with master_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                    create_sql = text(f"CREATE DATABASE [{db_name}]")
+                    conn.execute(create_sql)
+                print(f"  [OK] Created database '{db_name}'")
+                create_ok = True
+                break
+            except Exception as ce:
+                err_str = str(ce).lower()
+                if "exclusive lock" in err_str and "model" in err_str and attempt < 3:
+                    import time
+                    print(f"  [WARN] Could not obtain lock on 'model', retrying in 3s ({attempt}/3)...")
+                    time.sleep(3)
+                else:
+                    raise ce
+        if not create_ok:
+            print()
+            print("  Tip: Wait 10-30 seconds and run the script again, or restart SQL Server service.")
+            raise RuntimeError("CREATE DATABASE failed after retries (exclusive lock on 'model')")
         return True
     except Exception as e:
-        print(f"  ✗ Error dropping/recreating database: {str(e)[:200]}")
+        err_str = str(e).lower()
+        if "exclusive lock" in err_str and "model" in err_str:
+            print()
+            print("  Tip: Wait 10-30 seconds and run the script again, or restart SQL Server service.")
+        print(f"  [FAIL] Error dropping/recreating database: {str(e)[:200]}")
         return False
 
 
@@ -144,7 +166,7 @@ def disable_constraints_and_drop_tables(engine, inspector):
                     except Exception:
                         pass
 
-            print(f"  ✓ Disabled {fk_count} foreign key constraint(s)")
+            print(f"  [OK] Disabled {fk_count} foreign key constraint(s)")
 
             print("  Dropping tables...")
             for table_name in table_names:
@@ -153,15 +175,15 @@ def disable_constraints_and_drop_tables(engine, inspector):
                     drop_sql = text(f"DROP TABLE IF EXISTS [{safe_table}]")
                     conn.execute(drop_sql)
                     table_count += 1
-                    print(f"    ✓ Dropped [{safe_table}]")
+                    print(f"    [OK] Dropped [{safe_table}]")
                 except Exception as e:
-                    print(f"    ⚠ Could not drop table [{safe_table}]: {str(e)[:150]}")
+                    print(f"    [WARN] Could not drop table [{safe_table}]: {str(e)[:150]}")
 
-            print(f"  ✓ Dropped {table_count} table(s)")
+            print(f"  [OK] Dropped {table_count} table(s)")
             return True
 
     except Exception as e:
-        print(f"  ✗ Error in fallback method: {str(e)[:200]}")
+        print(f"  [FAIL] Error in fallback method: {str(e)[:200]}")
         return False
 
 
@@ -195,6 +217,9 @@ def reset_database():
     db_name = extract_database_name(database_uri)
     print(f"Target database: '{db_name}'")
     print()
+    print("Tip: If you see 'database is currently in use', STOP the backend first")
+    print("     (e.g. press Ctrl+C in the terminal where 'python app.py' is running).")
+    print()
 
     print("Step 1: Attempting to drop and recreate database...")
     master_engine = get_master_engine(database_uri)
@@ -203,13 +228,27 @@ def reset_database():
     if not db_dropped:
         print()
         print("Step 1 (Fallback): Dropping tables individually...")
-        # Create app engine for fallback operations
-        app_engine = create_engine(database_uri)
-        inspector = inspect(app_engine)
-        success = disable_constraints_and_drop_tables(app_engine, inspector)
-        if not success:
-            print("  ✗ Fallback method also failed. Please check database permissions.")
-            raise Exception("Failed to reset database")
+        try:
+            # Create app engine for fallback (connects to smd - may fail if smd was dropped)
+            app_engine = create_engine(database_uri)
+            inspector = inspect(app_engine)
+            success = disable_constraints_and_drop_tables(app_engine, inspector)
+            if not success:
+                print("  [FAIL] Fallback method also failed. Please check database permissions.")
+                raise Exception("Failed to reset database")
+        except Exception as e:
+            err_str = str(e).lower()
+            if "login failed" in err_str or "18456" in str(e):
+                print()
+                print("  [FAIL] Login failed for user 'sa'. Database 'smd' may have been dropped but could not be recreated.")
+                print()
+                print("  Fix:")
+                print("    1. Check backend/.env: DATABASE_URI password for 'sa' (use %%40 for @)")
+                print("    2. SQL Server: enable mixed mode, enable user 'sa', set correct password")
+                print("    3. If 'smd' was dropped: create it in SSMS (CREATE DATABASE smd;) then run:")
+                print("       python -m scripts.seed_roles")
+                print()
+            raise
 
     print()
 
@@ -220,9 +259,15 @@ def reset_database():
         Base.metadata.create_all(bind=app_engine)
         inspector = inspect(app_engine)
         table_count = len(inspector.get_table_names())
-        print(f"  ✓ Created {table_count} table(s)")
+        print(f"  [OK] Created {table_count} table(s)")
     except Exception as e:
-        print(f"  ✗ Error creating tables: {e}")
+        err_str = str(e).lower()
+        if "login failed" in err_str or "18456" in str(e):
+            print()
+            print("  [FAIL] Login failed for user 'sa'. Check backend/.env DATABASE_URI and SQL Server sa password.")
+            print()
+        else:
+            print(f"  [FAIL] Error creating tables: {e}")
         raise
 
     print()

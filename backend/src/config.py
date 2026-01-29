@@ -8,17 +8,17 @@ from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 
-# Load .env file from backend/ directory (project root)
-# This ensures DATABASE_URI and other env vars are loaded before Config class is used
-# Note: app.py also loads .env, but we load here too for scripts that import config directly
+# Load .env: try backend/.env first, then backend/src/.env, then current directory
+# So .env works whether placed in backend/ or backend/src/
 BASE_DIR = Path(__file__).resolve().parent  # backend/src/
 ENV_PATH = BASE_DIR.parent / ".env"  # backend/.env
+ENV_PATH_SRC = BASE_DIR / ".env"  # backend/src/.env
 
-# Standard location: backend/.env (no backend/src/.env fallback to avoid ambiguity)
 if ENV_PATH.exists():
     load_dotenv(dotenv_path=ENV_PATH, override=True)
+elif ENV_PATH_SRC.exists():
+    load_dotenv(dotenv_path=ENV_PATH_SRC, override=True)
 else:
-    # Fallback to default behavior (current directory)
     load_dotenv()
 
 

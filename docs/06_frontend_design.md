@@ -60,12 +60,18 @@ Frontend SMD là SPA viết bằng **React 18 + TypeScript**, build bằng **Vit
 
 ---
 
-## 6. Floating AI Chatbox
+## 6. Floating AI Assistant (Dual Mode)
 
-- Chatbox dạng floating widget (bottom-right) hiển thị trên toàn bộ authenticated pages (`/app/*`), không hiển thị ở `/login`.
-- Gọi backend: `POST /chatbot/chat` (proxy server-side) để **không** lộ OpenAI key trên browser.
+- Chatbot dạng floating widget (bottom-right) hiển thị trên toàn bộ authenticated pages (`/app/*`).
+- **Mode 1: Chat**
+  - Trò chuyện với OpenAI GPT-4o-mini qua proxy.
+- **Mode 2: Compare (New)**
+  - Giao diện so sánh 2 syllabus bất kỳ.
+  - Cho phép chọn độc lập Syllabus ID và Version cho cả vế "From" và "To".
+  - Hỗ trợ so sánh các phiên bản chưa xuất bản (`DRAFT`, `PENDING_REVIEW`) cho Lecturers/Admins.
 - UX:
-  - nút tròn mở chat
-  - panel chat có message list + input + loading “Thinking...”
-  - conversation giữ trong memory khi navigate trong app (vì mount ở `AppShell`)
+  - Nút tròn mở chat với hiệu ứng hover mượt mà.
+  - Panel chat hỗ trợ scroll-to-bottom tự động.
+  - Conversation giữ trong memory khi navigate trong app (mount ở `AppShell`).
+  - Tích hợp call API `/ai/diff` và hiển thị báo cáo so sánh ngay trong khung chat.
 

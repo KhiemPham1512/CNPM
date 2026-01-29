@@ -37,19 +37,19 @@ export function AaReviewQueuePage() {
       accessor: (s: Syllabus) => s.syllabus_id,
     },
     {
-      key: 'subject_id',
-      header: 'Subject ID',
-      accessor: (s: Syllabus) => s.subject_id,
+      key: 'subject',
+      header: 'Subject',
+      accessor: (s: Syllabus) => s.subject_name || s.subject_id,
     },
     {
-      key: 'program_id',
-      header: 'Program ID',
-      accessor: (s: Syllabus) => s.program_id,
+      key: 'program',
+      header: 'Program',
+      accessor: (s: Syllabus) => s.program_name || s.program_id,
     },
     {
-      key: 'owner_lecturer_id',
-      header: 'Lecturer ID',
-      accessor: (s: Syllabus) => s.owner_lecturer_id,
+      key: 'owner',
+      header: 'Lecturer',
+      accessor: (s: Syllabus) => s.owner_name || s.owner_lecturer_id,
     },
     {
       key: 'status',

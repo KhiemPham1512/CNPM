@@ -25,9 +25,15 @@ def test_connection():
     from sqlalchemy import create_engine, text
     from sqlalchemy.exc import OperationalError, ProgrammingError
 
-    # Load env from the standard location: backend/.env
-    env_path = _src_dir.parent / ".env"  # backend/.env
-    load_dotenv(dotenv_path=env_path if env_path.exists() else None)
+    # Load .env: try backend/.env then backend/src/.env (same as config)
+    env_path = _src_dir.parent / ".env"
+    env_path_src = _src_dir / ".env"
+    if env_path.exists():
+        load_dotenv(dotenv_path=env_path)
+    elif env_path_src.exists():
+        load_dotenv(dotenv_path=env_path_src)
+    else:
+        load_dotenv()
 
     from config import Config
 
@@ -147,6 +153,18 @@ def test_connection():
             print()
             print("  4. Wait for SQL Server to be ready (check logs):")
             print("     docker logs sql1")
+        elif "login failed" in error_msg.lower() or "18456" in error_msg:
+            print("LOGIN FAILED (user 'sa' or database)")
+            print()
+            print("1) Database 'smd' may not exist (e.g. after reset_db dropped it).")
+            print("   Fix: In SSMS run: CREATE DATABASE smd;")
+            print()
+            print("2) Password in .env must match SQL Server 'sa' password.")
+            print("   - In .env use %%40 for @ (e.g. Aa%%40123456 = password Aa@12345)")
+            print("   - In SSMS: Security -> Logins -> sa -> set password, enable login")
+            print("   - Server: Properties -> Security -> SQL Server and Windows Authentication")
+            print()
+            print("3) Restart SQL Server service after changing auth mode or sa password.")
         else:
             print("Possible causes:")
             print("  1. SQL Server is not running")

@@ -76,7 +76,12 @@ Frontend → Backend API → Supabase Storage
 
 **Model:**
 - `infrastructure/models/file_asset.py` - FileAsset (SQLAlchemy)
-  - Lưu metadata: bucket, object_path, mime_type, size_bytes, etc.
+  - Lưu metadata: bucket, object_path (object_key), mime_type, size_bytes, uploaded_by, created_at, etc.
+
+**Object key convention (Supabase Storage path):**
+- Format: `syllabi/{syllabus_id}/versions/{version_id}/{uuid}_{safe_filename}`
+- `safe_filename`: sanitized original filename (no path separators); extension preserved.
+- Example: `syllabi/1/versions/5/a1b2c3d4-..._document.pdf`
 
 ### 2.2. Frontend Components
 
@@ -601,6 +606,26 @@ curl "$SIGNED_URL" -o downloaded_file.pdf
 ```
 
 **Lưu ý:** Signed URL từ Supabase Cloud sẽ có format: `https://xxxxx.supabase.co/storage/v1/object/sign/...`
+
+### 9.5. Demo script (login → create draft → upload → list)
+
+From repo root, with backend running and `FILE_STORAGE_ENABLED=true` + Supabase configured:
+
+**Bash (Linux/macOS):**
+```bash
+export LECTURER_USER=lecturer
+export LECTURER_PASS=lecturer123
+./scripts/demo_upload_attachment.sh
+```
+
+**PowerShell (Windows):**
+```powershell
+$env:LECTURER_USER = "lecturer"
+$env:LECTURER_PASS = "lecturer123"
+.\scripts\demo_upload_attachment.ps1
+```
+
+The script verifies: health check → login → create draft → upload file → list files (metadata from MSSQL returned).
 
 ---
 

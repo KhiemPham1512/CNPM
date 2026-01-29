@@ -1,4 +1,4 @@
-export type UserRole = 
+export type UserRole =
   | 'ADMIN'
   | 'LECTURER'
   | 'HOD'
@@ -6,7 +6,7 @@ export type UserRole =
   | 'PRINCIPAL'
   | 'STUDENT'
 
-export type WorkflowStatus = 
+export type WorkflowStatus =
   | 'DRAFT'
   | 'PENDING_REVIEW'
   | 'PENDING_APPROVAL'
@@ -36,6 +36,9 @@ export interface Syllabus {
   current_version_id: number | null
   lifecycle_status: WorkflowStatus
   created_at: string
+  subject_name?: string
+  program_name?: string
+  owner_name?: string
   ai_summary?: AISummary | null
 }
 

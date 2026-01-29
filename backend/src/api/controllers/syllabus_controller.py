@@ -223,15 +223,16 @@ def list_syllabus_versions(syllabus_id: int) -> Tuple[Response, int]:
 
 @bp.route('/<int:syllabus_id>/versions/<int:version_id>', methods=['DELETE'])
 @token_required
-@role_required(ROLE_LECTURER)
+@role_required(ROLE_LECTURER, ROLE_ADMIN)
 def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, int]:
     """
-    Delete a draft syllabus version (LECTURER owner only).
+    Delete a draft syllabus version (LECTURER owner or ADMIN).
     - Only allowed when version.workflow_status == DRAFT and version is the current version.
+    - LECTURER: only own draft; ADMIN: any draft.
     - Cleans up dependent rows and attachments.
     ---
     delete:
-      summary: Delete a draft syllabus version (LECTURER owner only)
+      summary: Delete a draft syllabus version (LECTURER owner or ADMIN)
       security:
         - Bearer: []
       tags:
@@ -271,13 +272,15 @@ def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, i
         from infrastructure.models.assessment_item import AssessmentItem
         from infrastructure.models.clo import Clo
         from infrastructure.models.clo_plo_map import CloPloMap
+        from infrastructure.models.subscription import Subscription
 
         syllabus = db.query(SyllabusModel).filter_by(syllabus_id=syllabus_id).first()
         if not syllabus:
             return not_found_response('Syllabus not found')
 
-        # Owner check (lecturer deleting own draft only)
-        if syllabus.owner_lecturer_id != user_id:
+        # Owner check: LECTURER can only delete own draft; ADMIN can delete any draft
+        user_roles = getattr(request, 'current_user_roles', None) or get_user_roles(user_id, db)
+        if ROLE_ADMIN not in user_roles and syllabus.owner_lecturer_id != user_id:
             return error_response("You don't have permission to delete this draft", 403)
 
         version = (
@@ -295,8 +298,10 @@ def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, i
             return error_response('Only DRAFT versions can be deleted', 409)
 
         # Attachments cleanup (best-effort storage delete)
+        # If file_asset table does not exist (e.g. DB not migrated), skip and continue
         file_storage_enabled = current_app.config.get('FILE_STORAGE_ENABLED', False)
         storage_failures = []
+        file_assets = []
 
         storage = None
         if file_storage_enabled:
@@ -308,17 +313,27 @@ def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, i
                 storage = None
                 storage_failures.append(f"storage_init_failed:{str(e)[:200]}")
 
-        file_assets = db.query(FileAsset).filter_by(syllabus_version_id=version_id).all()
-        for fa in file_assets:
-            if storage is not None:
+        try:
+            file_assets = db.query(FileAsset).filter_by(syllabus_version_id=version_id).all()
+            for fa in file_assets:
+                if storage is not None:
+                    try:
+                        storage.delete_object(fa.object_path)
+                    except Exception as e:
+                        storage_failures.append(f"delete_object_failed:file_id={fa.file_id}")
                 try:
-                    storage.delete_object(fa.object_path)
-                except Exception as e:
-                    storage_failures.append(f"delete_object_failed:file_id={fa.file_id}")
-            try:
-                db.delete(fa)
-            except Exception:
-                pass
+                    db.delete(fa)
+                except Exception:
+                    pass
+        except Exception as fa_err:
+            err_str = str(fa_err).lower()
+            if 'invalid object name' in err_str and 'file_asset' in err_str:
+                logger.warning(
+                    "file_asset table not found in database; skipping attachment cleanup. "
+                    "Run migrations or reset_db to create it."
+                )
+            else:
+                raise
 
         # Dependent rows cleanup (order matters: comments -> rounds -> sections)
         db.query(ReviewComment).filter_by(version_id=version_id).delete(synchronize_session=False)
@@ -349,6 +364,8 @@ def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, i
         db.delete(version)
 
         if version_count <= 1:
+            # Remove subscriptions that reference this syllabus before deleting syllabus
+            db.query(Subscription).filter_by(syllabus_id=syllabus_id).delete(synchronize_session=False)
             db.delete(syllabus)
 
         _audit(
@@ -375,6 +392,9 @@ def delete_draft_version(syllabus_id: int, version_id: int) -> Tuple[Response, i
         except Exception:
             pass
         logger.exception(f"Error deleting draft version syllabus_id={syllabus_id} version_id={version_id}: {e}")
+        err_msg = str(e)
+        if current_app.config.get('DEBUG', False) and err_msg:
+            return error_response(f'Failed to delete draft: {err_msg[:200]}', 500)
         return error_response('Failed to delete draft', 500)
 
 @bp.route('/', methods=['POST'])
@@ -687,7 +707,7 @@ def submit_for_review(syllabus_id: int) -> Tuple[Response, int]:
         error_str = str(e).lower()
         if 'connection' in error_str or 'unavailable' in error_str or 'timeout' in error_str:
             return error_response('Database service temporarily unavailable', 503)
-        return error_response('Failed to submit syllabus for review', 500)
+        return error_response(f'Failed to submit syllabus for review: {str(e)}', 500)
 
 
 @bp.route('/reviews/hod/pending', methods=['GET'])

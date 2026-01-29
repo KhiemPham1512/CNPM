@@ -71,9 +71,7 @@ cd backend\src
 python -m unittest -q tests.test_ai_rbac
 ```
 
----
-
-## 4. Curl demo (Delete Draft)
+---## 4. Curl demo (Delete Draft)
 
 Giả sử backend chạy tại `http://127.0.0.1:9999`.
 
@@ -81,21 +79,14 @@ Giả sử backend chạy tại `http://127.0.0.1:9999`.
 # 1) Login lecturer
 TOKEN="$(curl -sS -X POST http://127.0.0.1:9999/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"lecturer","password":"lecturer123"}' | jq -r '.data.token')"
-
-# 2) Create draft
+  -d '{"username":"lecturer","password":"lecturer123"}' | jq -r '.data.token')"# 2) Create draft
 CREATE="$(curl -sS -X POST http://127.0.0.1:9999/syllabi/ \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"subject_id":1,"program_id":1}')"
 SYLLABUS_ID="$(echo "$CREATE" | jq -r '.data.syllabus_id')"
-VERSION_ID="$(echo "$CREATE" | jq -r '.data.draft_version_id')"
-
-# 3) Delete draft version
+VERSION_ID="$(echo "$CREATE" | jq -r '.data.draft_version_id')"# 3) Delete draft version
 curl -sS -X DELETE "http://127.0.0.1:9999/syllabi/$SYLLABUS_ID/versions/$VERSION_ID" \
-  -H "Authorization: Bearer $TOKEN"
-
-# 4) Verify deleted
+  -H "Authorization: Bearer $TOKEN"# 4) Verify deleted
 curl -i -sS "http://127.0.0.1:9999/syllabi/$SYLLABUS_ID" -H "Authorization: Bearer $TOKEN"
 ```
-

@@ -20,12 +20,15 @@ env/
 **/__pycache__/
 **/*.py[codz]
 **/*$py.class
+**/.pytest_cache/
+**/pytest-cache-files-*/
 
 # --- Node ---
 **/node_modules/
 **/dist/
 **/dist-ssr/
 **/.vite/
+**/build/
 
 # --- OS / IDE ---
 .DS_Store

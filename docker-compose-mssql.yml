@@ -1,0 +1,42 @@
+# Local MSSQL Server for SMD backend development
+# Use: docker compose -f docker-compose-mssql.yml up -d
+# Then set in backend/.env: DATABASE_URI=mssql+pymssql://sa:Aa%40123456@127.0.0.1:1433/smd
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: smd-mssql
+    restart: unless-stopped
+    ports:
+      - "14330:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Aa@123456"
+      MSSQL_PID: "Developer"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    volumes:
+      - mssql-data:/var/opt/mssql
+
+  mssql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: smd-mssql-init
+    depends_on:
+      mssql:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-lc"]
+    command:
+      - >
+        /opt/mssql-tools18/bin/sqlcmd -S mssql -U sa -P "$$MSSQL_SA_PASSWORD" -C
+        -Q "IF DB_ID('smd') IS NULL CREATE DATABASE smd;" && exit 0
+    environment:
+      MSSQL_SA_PASSWORD: "Aa@123456"
+    restart: "no"
+
+volumes:
+  mssql-data:
+    name: smd_mssql-data

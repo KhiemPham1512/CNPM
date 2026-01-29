@@ -46,9 +46,14 @@ from datetime import datetime
 ROLES = ['ADMIN', 'LECTURER', 'HOD', 'AA', 'PRINCIPAL', 'STUDENT']
 
 # Demo users: (username, password, full_name, email, role_name)
+# One user for each role to test complete workflow
 DEMO_USERS = [
     ('admin', 'admin123', 'System Administrator', 'admin@university.edu', 'ADMIN'),
     ('lecturer', 'lecturer123', 'Dr. John Lecturer', 'lecturer@university.edu', 'LECTURER'),
+    ('hod', 'hod123', 'Prof. Head of Department', 'hod@university.edu', 'HOD'),
+    ('aa', 'aa123', 'Academic Affairs Officer', 'aa@university.edu', 'AA'),
+    ('principal', 'principal123', 'Dr. Principal Director', 'principal@university.edu', 'PRINCIPAL'),
+    ('student', 'student123', 'John Student', 'student@university.edu', 'STUDENT'),
 ]
 
 # Demo subjects: (code, name, credits)

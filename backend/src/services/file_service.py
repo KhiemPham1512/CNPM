@@ -17,6 +17,7 @@ from domain.constants import ROLE_LECTURER, ROLE_STUDENT
 from infrastructure.services.supabase_storage import SupabaseStorageService
 from services.authz.file_access_policy import can_view_file
 from services.authz.file_mutation_policy import can_edit_file
+from domain.constants import WORKFLOW_DRAFT
 
 logger = logging.getLogger(__name__)
 
@@ -96,9 +97,25 @@ class FileService:
                 "Only users with LECTURER role can upload syllabus attachments"
             )
         
-        # Verify version exists
-        if not self.repository.verify_version_exists(version_id):
+        # Verify version exists and get version info for DRAFT+owner check
+        version_info = self.repository.get_version_info(version_id)
+        if not version_info:
             raise ValueError(f'Syllabus version {version_id} not found')
+        
+        version_status, version_created_by = version_info
+        if not can_edit_file(
+            user_id=user_id,
+            user_roles=user_roles or [],
+            version_workflow_status=version_status,
+            version_created_by=version_created_by
+        ):
+            if version_status != WORKFLOW_DRAFT:
+                raise ValidationException(
+                    f'Cannot upload file. Syllabus version is {version_status}, not DRAFT'
+                )
+            raise UnauthorizedException(
+                'Only the syllabus owner (LECTURER) can upload files when status is DRAFT'
+            )
         
         # Get syllabus_id for path organization
         syllabus_id = self.repository.get_version_syllabus_id(version_id)

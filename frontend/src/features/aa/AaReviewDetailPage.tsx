@@ -52,7 +52,7 @@ export function AaReviewDetailPage() {
     steps: Array<{ code: string; label: string; order: number }>
     current_step_index: number
   } | null>(null)
-  
+
   // Approve/Reject modals
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false)
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
@@ -72,7 +72,7 @@ export function AaReviewDetailPage() {
     try {
       setLoading(true)
       setError(null)
-      
+
       // Load syllabus
       const syllabusData = await syllabusService.getById(id)
       if (!syllabusData) {
@@ -105,7 +105,7 @@ export function AaReviewDetailPage() {
 
   const handleApprove = async () => {
     if (!syllabusId) return
-    
+
     try {
       setProcessing(true)
       const id = parseInt(syllabusId, 10)
@@ -128,13 +128,13 @@ export function AaReviewDetailPage() {
 
   const handleReject = async () => {
     if (!syllabusId) return
-    
+
     const trimmedReason = rejectReason.trim()
     if (!trimmedReason) {
       alert('Please provide a rejection reason')
       return
     }
-    
+
     try {
       setProcessing(true)
       const id = parseInt(syllabusId, 10)
@@ -200,16 +200,16 @@ export function AaReviewDetailPage() {
               </p>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">Subject ID</label>
-              <p className="mt-1 text-gray-900">{syllabus.subject_id}</p>
+              <label className="text-sm font-medium text-gray-700">Subject</label>
+              <p className="mt-1 text-gray-900">{syllabus.subject_name || syllabus.subject_id}</p>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700">Program ID</label>
-              <p className="mt-1 text-gray-900">{syllabus.program_id}</p>
+              <label className="text-sm font-medium text-gray-700">Program</label>
+              <p className="mt-1 text-gray-900">{syllabus.program_name || syllabus.program_id}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">Lecturer (Owner)</label>
-              <p className="mt-1 text-gray-900">ID: {syllabus.owner_lecturer_id}</p>
+              <p className="mt-1 text-gray-900">{syllabus.owner_name || syllabus.owner_lecturer_id}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700">Created</label>
@@ -261,7 +261,7 @@ export function AaReviewDetailPage() {
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
             <h4 className="font-medium text-gray-900 mb-2">Expected Data Structure:</h4>
             <pre className="text-xs text-gray-600 overflow-x-auto">
-{`{
+              {`{
   "clo_plo_mappings": [
     {
       "clo_id": 1,
@@ -287,7 +287,7 @@ export function AaReviewDetailPage() {
       id: 'attachments',
       label: 'Attachments',
       content: syllabus.current_version_id ? (
-        <VersionAttachments 
+        <VersionAttachments
           versionId={syllabus.current_version_id}
           syllabusStatus={syllabus.lifecycle_status}
           syllabusOwnerId={syllabus.owner_lecturer_id}
@@ -304,8 +304,12 @@ export function AaReviewDetailPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">AA Review</h1>
-          <p className="text-gray-600">Syllabus ID: {syllabus.syllabus_id}</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            {syllabus.subject_name || `AA Review #${syllabus.syllabus_id}`}
+          </h1>
+          <p className="text-gray-600">
+            {syllabus.program_name || `Program ${syllabus.program_id}`} • {syllabus.owner_name || `Lecturer ${syllabus.owner_lecturer_id}`}
+          </p>
         </div>
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => navigate('/app/aa/reviews')}>

@@ -3,9 +3,12 @@ from datetime import datetime, timezone
 from domain.models.isyllabus_repository import ISyllabusRepository
 from domain.models.syllabus import Syllabus
 from typing import List, Optional
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from infrastructure.models.syllabus import Syllabus as SyllabusModel
 from infrastructure.models.syllabus_version import SyllabusVersion as SyllabusVersionModel
+from infrastructure.models.subject import Subject
+from infrastructure.models.program import Program
+from infrastructure.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +39,11 @@ class SyllabusRepository(ISyllabusRepository):
     def get_by_id(self, syllabus_id: int) -> Optional[Syllabus]:
         """Get syllabus by ID. Read-only operation."""
         try:
-            syllabus_model = self.session.query(SyllabusModel).filter_by(syllabus_id=syllabus_id).first()
+            syllabus_model = self.session.query(SyllabusModel)\
+                .options(joinedload(SyllabusModel.subject), 
+                         joinedload(SyllabusModel.program), 
+                         joinedload(SyllabusModel.owner))\
+                .filter_by(syllabus_id=syllabus_id).first()
             if syllabus_model:
                 return self._to_domain(syllabus_model)
             return None
@@ -47,7 +54,11 @@ class SyllabusRepository(ISyllabusRepository):
     def list(self) -> List[Syllabus]:
         """List all syllabi. Read-only operation."""
         try:
-            syllabus_models = self.session.query(SyllabusModel).all()
+            syllabus_models = self.session.query(SyllabusModel)\
+                .options(joinedload(SyllabusModel.subject), 
+                         joinedload(SyllabusModel.program), 
+                         joinedload(SyllabusModel.owner))\
+                .all()
             return [self._to_domain(syllabus_model) for syllabus_model in syllabus_models]
         except Exception as e:
             logger.exception(f"Failed to list syllabi: {e}")
@@ -56,7 +67,11 @@ class SyllabusRepository(ISyllabusRepository):
     def list_by_owner(self, owner_lecturer_id: int) -> List[Syllabus]:
         """List all syllabi owned by a specific lecturer. Read-only operation."""
         try:
-            syllabus_models = self.session.query(SyllabusModel).filter_by(
+            syllabus_models = self.session.query(SyllabusModel)\
+                .options(joinedload(SyllabusModel.subject), 
+                         joinedload(SyllabusModel.program), 
+                         joinedload(SyllabusModel.owner))\
+                .filter_by(
                 owner_lecturer_id=owner_lecturer_id
             ).all()
             return [self._to_domain(syllabus_model) for syllabus_model in syllabus_models]
@@ -67,7 +82,11 @@ class SyllabusRepository(ISyllabusRepository):
     def list_by_status(self, status: str) -> List[Syllabus]:
         """List all syllabi with a specific lifecycle status. Read-only operation."""
         try:
-            syllabus_models = self.session.query(SyllabusModel).filter_by(
+            syllabus_models = self.session.query(SyllabusModel)\
+                .options(joinedload(SyllabusModel.subject), 
+                         joinedload(SyllabusModel.program), 
+                         joinedload(SyllabusModel.owner))\
+                .filter_by(
                 lifecycle_status=status
             ).all()
             return [self._to_domain(syllabus_model) for syllabus_model in syllabus_models]
@@ -150,7 +169,11 @@ class SyllabusRepository(ISyllabusRepository):
     def list_published(self) -> List[Syllabus]:
         """List all published syllabi. Read-only operation."""
         try:
-            syllabus_models = self.session.query(SyllabusModel).filter_by(
+            syllabus_models = self.session.query(SyllabusModel)\
+                .options(joinedload(SyllabusModel.subject), 
+                         joinedload(SyllabusModel.program), 
+                         joinedload(SyllabusModel.owner))\
+                .filter_by(
                 lifecycle_status='PUBLISHED'
             ).all()
             return [self._to_domain(syllabus_model) for syllabus_model in syllabus_models]
@@ -166,6 +189,9 @@ class SyllabusRepository(ISyllabusRepository):
             owner_lecturer_id=syllabus_model.owner_lecturer_id,
             current_version_id=syllabus_model.current_version_id,
             lifecycle_status=syllabus_model.lifecycle_status,
-            created_at=syllabus_model.created_at
+            created_at=syllabus_model.created_at,
+            subject_name=syllabus_model.subject.name if syllabus_model.subject else None,
+            program_name=syllabus_model.program.name if syllabus_model.program else None,
+            owner_name=syllabus_model.owner.full_name if syllabus_model.owner else None
         )
 

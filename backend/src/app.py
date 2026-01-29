@@ -25,20 +25,23 @@ try:
 except ImportError:
     HAS_YAML = False
 
-# Load environment variables from .env file
-# Standard location: backend/.env (project root)
+# Load .env: try backend/.env then backend/src/.env (same as config)
 BASE_DIR = Path(__file__).resolve().parent  # backend/src/
 ENV_PATH = BASE_DIR.parent / ".env"  # backend/.env
+ENV_PATH_SRC = BASE_DIR / ".env"  # backend/src/.env
 
 if ENV_PATH.exists():
     load_dotenv(dotenv_path=ENV_PATH, override=True)
     logger = logging.getLogger(__name__)
     logger.info(f"Loaded .env from: {ENV_PATH}")
+elif ENV_PATH_SRC.exists():
+    load_dotenv(dotenv_path=ENV_PATH_SRC, override=True)
+    logger = logging.getLogger(__name__)
+    logger.info(f"Loaded .env from: {ENV_PATH_SRC}")
 else:
-    # Fallback to default load_dotenv() behavior (current directory)
     load_dotenv()
     logger = logging.getLogger(__name__)
-    logger.warning(f".env file not found at {ENV_PATH}. Using default load_dotenv() behavior.")
+    logger.warning(".env not found at backend/.env or backend/src/.env")
 
 # Setup logging configuration early
 logging.basicConfig(

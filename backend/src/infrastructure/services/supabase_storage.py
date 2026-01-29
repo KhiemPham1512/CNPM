@@ -3,9 +3,11 @@ Supabase Storage Service
 
 Handles file upload, download, and signed URL generation for Supabase Storage.
 Backend acts as the bridge - frontend never talks directly to Supabase.
+
+Object key convention: syllabi/{syllabus_id}/versions/{version_id}/{uuid}_{safe_filename}
 """
 import logging
-import os
+import re
 import uuid
 from typing import Optional, Tuple
 from pathlib import Path
@@ -14,6 +16,19 @@ from supabase import create_client, Client
 from flask import current_app
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_storage_filename(original_filename: str, max_name_len: int = 200) -> str:
+    """
+    Produce a safe filename for storage path (no path separators, no leading dot).
+    Preserves extension. Truncates basename if too long.
+    """
+    base = Path(original_filename).stem
+    ext = Path(original_filename).suffix.lower()
+    # Remove path separators and nulls; collapse spaces
+    safe_base = re.sub(r'[\x00/\\]+', '', base).strip() or 'file'
+    safe_base = safe_base[: max_name_len - len(ext)] if len(safe_base) + len(ext) > max_name_len else safe_base
+    return f"{safe_base}{ext}" if ext else safe_base
 
 
 class SupabaseStorageService:
@@ -62,7 +77,7 @@ class SupabaseStorageService:
         Raises:
             Exception: If upload fails
         """
-        # Generate unique filename with UUID
+        # Object key convention: syllabi/{syllabus_id}/versions/{version_id}/{uuid}_{safe_filename}
         file_ext = Path(original_filename).suffix.lower()
         if not file_ext:
             # Default extension based on mime_type
@@ -72,8 +87,10 @@ class SupabaseStorageService:
                 file_ext = '.docx'
             else:
                 file_ext = '.bin'
-        
-        unique_filename = f"{uuid.uuid4()}{file_ext}"
+        safe_filename = _safe_storage_filename(original_filename) if original_filename else f"file{file_ext}"
+        if not safe_filename.lower().endswith(file_ext):
+            safe_filename = f"{safe_filename}{file_ext}"
+        unique_filename = f"{uuid.uuid4()}_{safe_filename}"
         object_path = f"syllabi/{syllabus_id}/versions/{version_id}/{unique_filename}"
         
         try:
