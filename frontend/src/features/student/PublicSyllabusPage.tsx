@@ -6,8 +6,8 @@ import { formatDate } from '../../utils/date'
 import { StatusBadge } from '../../components/workflow/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
-import { Tooltip } from '../../components/ui/Tooltip'
 import { useAuth } from '../../app/store/authContext'
+import { BookMarked, Info, MessageSquare, Sparkles, Map, BookOpen, User, Calendar, ShieldCheck } from 'lucide-react'
 
 export function PublicSyllabusPage() {
   const { id } = useParams<{ id: string }>()
@@ -17,15 +17,11 @@ export function PublicSyllabusPage() {
   const [loading, setLoading] = useState(true)
   const isStudent = state.roles.includes('STUDENT')
   const isAuthenticated = !!state.user
-  
-  // Subscribe state (currently unused - buttons are disabled with "not implemented" tooltip)
+
   const [processing, setProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Note: success and isSubscribed are set in handlers but not displayed yet
-  // They will be used when subscribe/feedback features are fully implemented
-  const [, setSuccess] = useState<string | null>(null)
-  const [, setIsSubscribed] = useState(false)
-  
+  const [success, setSuccess] = useState<string | null>(null)
+
   // Feedback state
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false)
   const [feedbackContent, setFeedbackContent] = useState('')
@@ -50,33 +46,6 @@ export function PublicSyllabusPage() {
     }
   }
 
-  // Subscribe handler - currently not called because Subscribe button is disabled with tooltip
-  // TODO: Enable button and implement full subscribe functionality
-  // This function will be used when the Subscribe button is enabled
-  const handleSubscribe = async () => {
-    if (!isAuthenticated) {
-      navigate('/login')
-      return
-    }
-
-    if (!id) return
-
-    try {
-      setProcessing(true)
-      setError(null)
-      await publicService.subscribe(parseInt(id))
-      setIsSubscribed(true)
-      setSuccess('Subscribed successfully! You will receive notifications when this syllabus is updated.')
-      setTimeout(() => setSuccess(null), 3000)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to subscribe')
-    } finally {
-      setProcessing(false)
-    }
-  }
-  // Suppress unused variable warning - function kept for future implementation
-  void handleSubscribe
-
   const handleSubmitFeedback = async () => {
     if (!isAuthenticated) {
       navigate('/login')
@@ -92,13 +61,13 @@ export function PublicSyllabusPage() {
       setProcessing(true)
       setError(null)
       await publicService.submitFeedback(parseInt(id), feedbackContent.trim(), feedbackRating || undefined)
-      setSuccess('Feedback submitted successfully!')
+      setSuccess('Institutional feedback recorded successfully.')
       setIsFeedbackModalOpen(false)
       setFeedbackContent('')
       setFeedbackRating(0)
       setTimeout(() => setSuccess(null), 3000)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit feedback')
+      setError(err instanceof Error ? err.message : 'Record submission failed')
     } finally {
       setProcessing(false)
     }
@@ -106,10 +75,10 @@ export function PublicSyllabusPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mb-4"></div>
-          <p className="text-gray-500">Loading syllabus...</p>
+      <div className="min-h-screen bg-[#F4F7F9] flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-800"></div>
+          <p className="text-secondary-400 font-bold uppercase tracking-widest text-[10px]">Retrieving Academic Record</p>
         </div>
       </div>
     )
@@ -117,171 +86,203 @@ export function PublicSyllabusPage() {
 
   if (!syllabus) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-lg shadow p-8 border border-gray-200 text-center max-w-md">
-          <p className="text-gray-500 text-lg mb-2">Syllabus not found</p>
-          <p className="text-gray-600 text-sm">This syllabus may not be published or does not exist.</p>
+      <div className="min-h-screen bg-[#F4F7F9] flex items-center justify-center p-6">
+        <div className="bg-white rounded border border-secondary-200 shadow-sm p-12 text-center max-w-md">
+          <BookMarked size={48} className="mx-auto text-secondary-200 mb-6" />
+          <h2 className="text-xl font-bold text-primary-900 tracking-tight mb-2">Record Restricted or Not Found</h2>
+          <p className="text-secondary-500 text-sm font-medium">This academic syllabus may not be published for public access or has been archived by the institution.</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-4xl mx-auto">
-        <div className="bg-white rounded-lg shadow p-8 border border-gray-200">
-          <div className="flex items-start justify-between mb-6">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                Syllabus #{syllabus.syllabus_id}
-              </h1>
-              <p className="text-gray-600">Subject ID: {syllabus.subject_id}</p>
+    <div className="min-h-screen bg-[#F4F7F9] py-12 px-6">
+      <div className="max-w-4xl mx-auto space-y-10 animate-in fade-in duration-500">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-secondary-200 pb-8">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-[10px] font-bold text-primary-600 uppercase tracking-widest bg-primary-50 px-2 py-1 rounded">Official Course Record</span>
             </div>
+            <h1 className="text-3xl font-bold text-primary-950 tracking-tight leading-tight">
+              {syllabus.subject_name || `Academic Record #${syllabus.syllabus_id}`}
+            </h1>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-secondary-500 font-medium">
+              <span className="flex items-center gap-2">
+                <span className="text-secondary-300 font-bold text-[10px] uppercase">Archive ID</span>
+                #{syllabus.syllabus_id}
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="text-secondary-300 font-bold text-[10px] uppercase">Degree Program</span>
+                {syllabus.program_id}
+              </span>
+            </div>
+          </div>
+          <div className="shrink-0 pt-2">
             <StatusBadge status={syllabus.lifecycle_status} />
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-6 mb-6">
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Program ID</p>
-              <p className="text-gray-900">{syllabus.program_id}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Lecturer ID</p>
-              <p className="text-gray-900">{syllabus.owner_lecturer_id}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Created</p>
-              <p className="text-gray-900">{formatDate(syllabus.created_at)}</p>
-            </div>
+        {success && (
+          <div className="bg-success-50 border border-success-100 p-4 rounded flex items-center gap-3 text-success-700 text-sm font-bold animate-in slide-in-from-top-4">
+            <ShieldCheck size={18} />
+            {success}
           </div>
+        )}
 
-          {isStudent && (
-            <div className="border-t border-gray-200 pt-6 mb-6">
-              <div className="flex gap-3">
-                <Tooltip content="Subscription feature not implemented yet">
-                  <Button disabled>
-                    Subscribe
-                  </Button>
-                </Tooltip>
-                <Tooltip content="Feedback feature not implemented yet">
-                  <Button variant="outline" disabled>
-                    Send Feedback
-                  </Button>
-                </Tooltip>
+        <div className="bg-white border border-secondary-200 rounded shadow-sm overflow-hidden divide-y divide-secondary-100">
+          {/* Institutional Stats */}
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-secondary-100 bg-secondary-50/30">
+            <div className="p-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-white rounded shadow-sm text-secondary-400">
+                  <User size={16} />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-secondary-400 uppercase tracking-widest leading-none mb-1">Lead Curator</p>
+                  <p className="text-sm font-bold text-secondary-800">Lecturer ID: {syllabus.owner_lecturer_id}</p>
+                </div>
               </div>
             </div>
-          )}
-
-          {/* AI Summary Section */}
-          {syllabus.ai_summary && (
-            <div className="border-t border-gray-200 pt-6 mb-6">
-              <h2 className="text-xl font-semibold text-gray-900 mb-4">AI Summary</h2>
-              <div className="bg-blue-50 rounded-lg p-6 border border-blue-200">
-                <p className="text-gray-700 whitespace-pre-wrap">{syllabus.ai_summary.summary_text}</p>
-                {syllabus.ai_summary.generated_at && (
-                  <p className="text-xs text-gray-500 mt-3">
-                    Generated: {formatDate(syllabus.ai_summary.generated_at)}
-                  </p>
-                )}
+            <div className="p-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-white rounded shadow-sm text-secondary-400">
+                  <BookOpen size={16} />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-secondary-400 uppercase tracking-widest leading-none mb-1">Subject Code</p>
+                  <p className="text-sm font-bold text-secondary-800">{syllabus.subject_id}</p>
+                </div>
               </div>
             </div>
-          )}
-
-          {/* Relationship Tree Placeholder */}
-          <div className="border-t border-gray-200 pt-6 mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Subject Relationships</h2>
-            <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
-              <p className="text-gray-600 italic">
-                Relationship tree/map visualization will be displayed here (placeholder).
-              </p>
-              <p className="text-sm text-gray-500 mt-2">
-                This feature shows prerequisite and related subjects.
-              </p>
+            <div className="p-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-white rounded shadow-sm text-secondary-400">
+                  <Calendar size={16} />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-secondary-400 uppercase tracking-widest leading-none mb-1">Date Published</p>
+                  <p className="text-sm font-bold text-secondary-800">{formatDate(syllabus.created_at)}</p>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Syllabus Content */}
-          <div className="border-t border-gray-200 pt-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Syllabus Content</h2>
-            <div className="bg-gray-50 rounded-lg p-6 min-h-[300px] border border-gray-200">
-              <p className="text-gray-600">Syllabus content would be displayed here...</p>
-            </div>
+          <div className="p-10 space-y-12">
+            {/* Student Interaction */}
+            {isStudent && (
+              <section className="space-y-4">
+                <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
+                  <MessageSquare size={14} /> Academic Participation
+                </h2>
+                <div className="flex flex-wrap gap-4">
+                  <Button variant="outline" className="flex items-center gap-2" onClick={() => setIsFeedbackModalOpen(true)}>
+                    Provide Scholarly Feedback
+                  </Button>
+                </div>
+              </section>
+            )}
+
+            {/* AI Summary Section */}
+            {syllabus.ai_summary && (
+              <section className="space-y-6">
+                <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
+                  <Sparkles size={14} className="text-primary-600" /> Academic Assistant Digest
+                </h2>
+                <div className="bg-primary-50/50 rounded border border-primary-100 p-8 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 p-4 opacity-5">
+                    <Sparkles size={120} />
+                  </div>
+                  <div className="relative z-10">
+                    <p className="text-primary-900 text-sm leading-relaxed font-medium whitespace-pre-wrap">{syllabus.ai_summary.summary_text}</p>
+                    <div className="mt-8 pt-4 border-t border-primary-100 flex items-center gap-3">
+                      <Info size={14} className="text-primary-400" />
+                      <p className="text-[11px] text-primary-500 font-bold uppercase tracking-wider">
+                        Institutional Disclaimer: AI-generated digest. Always refer to original documentation.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Relationship Tree */}
+            <section className="space-y-6">
+              <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
+                <Map size={14} /> Curriculum Integration Map
+              </h2>
+              <div className="bg-secondary-50 border border-secondary-200 rounded p-10 text-center border-dashed">
+                <Map size={32} className="mx-auto text-secondary-300 mb-4" />
+                <p className="text-sm font-bold text-secondary-800">Visualizing Prerequisite Structure...</p>
+                <p className="text-xs text-secondary-500 mt-2 max-w-sm mx-auto">This interactive map showing subject dependencies and vertical integration is currently under institutional development.</p>
+              </div>
+            </section>
+
+            {/* Syllabus Content */}
+            <section className="space-y-6">
+              <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
+                <BookOpen size={14} /> Formal Specification
+              </h2>
+              <div className="prose prose-sm max-w-none text-secondary-700 bg-white border border-secondary-100 rounded p-10 shadow-inner min-h-[400px]">
+                <p className="italic text-secondary-400">Formal syllabus content records would be displayed here following digitization standards...</p>
+              </div>
+            </section>
           </div>
+        </div>
+
+        {/* Support Footer */}
+        <div className="text-center pt-8 border-t border-secondary-200">
+          <p className="text-[11px] text-secondary-400 font-bold uppercase tracking-[0.3em]">Institutional Repository &copy; 2026 SMD System</p>
         </div>
       </div>
 
       {/* Feedback Modal */}
       <Modal
         isOpen={isFeedbackModalOpen}
-        onClose={() => {
-          setIsFeedbackModalOpen(false)
-          setFeedbackContent('')
-          setFeedbackRating(0)
-          setError(null)
-        }}
-        title="Send Feedback"
+        onClose={() => setIsFeedbackModalOpen(false)}
+        title="Institutional Record Feedback"
         footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsFeedbackModalOpen(false)
-                setFeedbackContent('')
-                setFeedbackRating(0)
-                setError(null)
-              }}
-              disabled={processing}
-            >
-              Cancel
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsFeedbackModalOpen(false)} disabled={processing}>Cancel</Button>
+            <Button onClick={handleSubmitFeedback} disabled={processing || !feedbackContent.trim()}>
+              {processing ? 'Submitting...' : 'Identify Record Issue'}
             </Button>
-            <Button
-              onClick={handleSubmitFeedback}
-              disabled={processing || !feedbackContent.trim()}
-            >
-              {processing ? 'Submitting...' : 'Submit Feedback'}
-            </Button>
-          </>
+          </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-6">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-sm">
-              {error}
+            <div className="bg-danger-50 border border-danger-100 p-3 rounded text-danger-700 text-xs font-bold flex items-center gap-2">
+              <Info size={14} /> {error}
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Rating (Optional)
-            </label>
-            <select
-              value={feedbackRating}
-              onChange={(e) => setFeedbackRating(parseInt(e.target.value))}
-              className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value={0}>No rating</option>
-              <option value={1}>1 - Poor</option>
-              <option value={2}>2 - Fair</option>
-              <option value={3}>3 - Good</option>
-              <option value={4}>4 - Very Good</option>
-              <option value={5}>5 - Excellent</option>
-            </select>
+            <label className="block text-[11px] font-bold text-secondary-500 uppercase tracking-widest mb-3">Record Quality Assessment</label>
+            <div className="grid grid-cols-6 gap-2">
+              {[0, 1, 2, 3, 4, 5].map((val) => (
+                <button
+                  key={val}
+                  onClick={() => setFeedbackRating(val)}
+                  className={`py-2 text-sm font-bold rounded border transition-all ${feedbackRating === val ? 'bg-primary-800 border-primary-800 text-white' : 'bg-white border-secondary-200 text-secondary-600 hover:border-secondary-400'
+                    }`}
+                >
+                  {val === 0 ? 'N/A' : val}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Feedback / Report Issue <span className="text-red-500">*</span>
-            </label>
+            <label className="block text-[11px] font-bold text-secondary-500 uppercase tracking-widest mb-3">Formal Observation / Report</label>
             <textarea
               value={feedbackContent}
               onChange={(e) => setFeedbackContent(e.target.value)}
-              placeholder="Describe the issue or provide feedback..."
+              placeholder="Provide a detailed report on record accuracy or presentation issues..."
               rows={6}
-              className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+              className="w-full px-3 py-3 bg-white border border-secondary-300 rounded text-sm outline-none focus:ring-2 focus:ring-primary-500/20 resize-none transition-all"
             />
-            <p className="mt-1 text-sm text-gray-500">
-              Please describe any errors or issues you found in this syllabus.
-            </p>
           </div>
         </div>
       </Modal>

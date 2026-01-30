@@ -13,7 +13,6 @@ import { Tabs } from '../../components/ui/Tabs'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Select } from '../../components/ui/Select'
-import { Tooltip } from '../../components/ui/Tooltip'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -330,6 +329,8 @@ export function SyllabusDetailPage() {
     }
   }
 
+  const isStudent = state.roles.includes('STUDENT')
+
   const tabs = [
     {
       id: 'overview',
@@ -338,16 +339,16 @@ export function SyllabusDetailPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
-              { k: 'Syllabus ID', v: syllabus.syllabus_id },
-              { k: 'Subject', v: syllabus.subject_name || `ID: ${syllabus.subject_id}` },
-              { k: 'Program', v: syllabus.program_name || `ID: ${syllabus.program_id}` },
-              { k: 'Lecturer', v: syllabus.owner_name || `ID: ${syllabus.owner_lecturer_id}` },
-              { k: 'Created', v: formatDateTime(syllabus.created_at) },
-              { k: 'Current Version ID', v: syllabus.current_version_id || 'N/A' },
+              { k: 'Institutional ID', v: syllabus.syllabus_id },
+              { k: 'Academic Subject', v: syllabus.subject_name || `ID: ${syllabus.subject_id}` },
+              { k: 'Degree Program', v: syllabus.program_name || `ID: ${syllabus.program_id}` },
+              { k: 'Author / Curator', v: syllabus.owner_name || `ID: ${syllabus.owner_lecturer_id}` },
+              { k: 'Archived Date', v: formatDateTime(syllabus.created_at) },
+              { k: 'Version Repository ID', v: syllabus.current_version_id || 'NOT PROVISIONED' },
             ].map((row) => (
-              <div key={row.k} className="card p-4">
-                <p className="text-xs font-medium text-gray-500">{row.k}</p>
-                <p className="mt-1 text-sm font-semibold text-gray-900">{row.v}</p>
+              <div key={row.k} className="bg-white border border-secondary-200 rounded p-5 shadow-sm">
+                <p className="text-[10px] font-bold text-secondary-400 uppercase tracking-widest leading-none mb-2">{row.k}</p>
+                <p className="text-sm font-bold text-primary-950 truncate">{row.v}</p>
               </div>
             ))}
           </div>
@@ -398,26 +399,39 @@ export function SyllabusDetailPage() {
         </div>
       ),
     },
-  ]
+  ].filter(tab => !(isStudent && tab.id === 'workflow'))
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+    <div className="page-container space-y-10 animate-in fade-in duration-500">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-secondary-200 pb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">
-            {syllabus.subject_name || `Syllabus #${syllabus.syllabus_id}`}
+          <div className="flex items-center gap-2 mb-2 text-secondary-400">
+            <span className="text-[10px] font-bold uppercase tracking-widest">Formal Academic Record</span>
+          </div>
+          <h1 className="text-2xl font-bold text-primary-900 tracking-tight">
+            {syllabus.subject_name || 'Academic Syllabus Record'}
           </h1>
-          <p className="text-gray-600">
-            {syllabus.program_name || `Program ${syllabus.program_id}`} • {syllabus.owner_name || `Lecturer ${syllabus.owner_lecturer_id}`}
-          </p>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-secondary-500 font-medium">
+            <span className="flex items-center gap-2">
+              <span className="text-secondary-300 font-bold text-[10px] uppercase">Program</span>
+              {syllabus.program_name || 'Institutional'}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="text-secondary-300 font-bold text-[10px] uppercase">Curator</span>
+              {syllabus.owner_name}
+            </span>
+          </div>
         </div>
-        <StatusBadge status={syllabus.lifecycle_status} />
+        <div className="shrink-0 pt-2">
+          <StatusBadge status={syllabus.lifecycle_status} />
+        </div>
       </div>
 
-      {/* Workflow Progress Bar - Only show for non-STUDENT roles */}
       {workflowInfo && !state.roles.includes('STUDENT') && (
-        <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Workflow Progress</h2>
+        <div className="bg-white border border-secondary-200 rounded-md p-8 shadow-sm">
+          <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest mb-6 border-b border-secondary-100 pb-3 flex items-center gap-2">
+            Institutional Workflow Progress
+          </h2>
           <WorkflowProgressBar
             steps={workflowInfo.steps}
             currentStatus={workflowInfo.current_status}
@@ -425,66 +439,56 @@ export function SyllabusDetailPage() {
         </div>
       )}
 
-      <div className="card p-6">
+      <div className="space-y-8">
         {error && (
-          <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 text-sm">
-            {error}
+          <div className="bg-danger-50 border border-danger-100 p-4 rounded flex items-start gap-3 mb-8">
+            <div className="flex-1">
+              <p className="text-xs font-bold text-danger-600 uppercase tracking-widest">System Exception</p>
+              <p className="text-sm text-danger-700 mt-1">{error}</p>
+            </div>
           </div>
         )}
 
-        <div className="mb-6 flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-3 mb-10 pb-6 border-b border-secondary-100">
+          <div className="text-[10px] font-bold text-secondary-300 uppercase tracking-[0.2em] mr-2">Institutional Actions:</div>
           {canEdit && (
-            <Button onClick={() => setIsEditModalOpen(true)}>
-              Edit Draft
+            <Button onClick={() => setIsEditModalOpen(true)} variant="outline">
+              Modify Draft
             </Button>
           )}
           {canSubmit && (
             <Button onClick={() => handleWorkflowAction('submit')}>
-              Submit for Review
+              Submit for Formal Review
             </Button>
           )}
           {canDeleteDraft && (
-            <Button variant="danger" onClick={() => setIsDeleteDraftModalOpen(true)}>
-              Delete Draft
+            <Button variant="danger" size="sm" onClick={() => setIsDeleteDraftModalOpen(true)}>
+              Purge Draft
             </Button>
           )}
           {canApprove1 && (
             <>
-              <Button onClick={() => handleWorkflowAction('approve1')}>
-                Approve (HoD)
-              </Button>
-              <Tooltip content="Reject action does not support comments yet">
-                <Button variant="danger" onClick={() => handleWorkflowAction('reject1')}>
-                  Reject (HoD)
-                </Button>
-              </Tooltip>
+              <Button onClick={() => handleWorkflowAction('approve1')}> Approve (HoD)</Button>
+              <Button variant="danger" size="sm" onClick={() => handleWorkflowAction('reject1')}>Reject (HoD)</Button>
             </>
           )}
           {canApprove2 && (
             <>
-              <Button onClick={() => handleWorkflowAction('approve2')}>
-                Approve (AA)
-              </Button>
-              <Tooltip content="Reject action does not support comments yet">
-                <Button variant="danger" onClick={() => handleWorkflowAction('reject2')}>
-                  Reject (AA)
-                </Button>
-              </Tooltip>
+              <Button onClick={() => handleWorkflowAction('approve2')}>Approve (AA)</Button>
+              <Button variant="danger" size="sm" onClick={() => handleWorkflowAction('reject2')}>Reject (AA)</Button>
             </>
           )}
           {canPublish && (
-            <Button onClick={() => handleWorkflowAction('publish')}>
-              Publish
-            </Button>
+            <Button onClick={() => handleWorkflowAction('publish')}>Promote to Published</Button>
           )}
           {canUnpublish && (
-            <Button variant="danger" onClick={() => handleWorkflowAction('unpublish')}>
-              Unpublish
-            </Button>
+            <Button variant="danger" size="sm" onClick={() => handleWorkflowAction('unpublish')}>Revoke Publication</Button>
           )}
         </div>
 
-        <Tabs tabs={tabs} defaultTab={defaultTab} />
+        <div className="bg-white border border-secondary-200 rounded shadow-sm overflow-hidden p-8">
+          <Tabs tabs={tabs} defaultTab={defaultTab} />
+        </div>
       </div>
 
       {/* Edit Modal */}

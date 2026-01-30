@@ -7,6 +7,7 @@ import { StatusBadge } from '../../components/workflow/StatusBadge'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { Search, Hash, BookOpen, GraduationCap, Calendar, ArrowUpRight } from 'lucide-react'
 
 export function PublicSearchPage() {
   const [filteredSyllabi, setFilteredSyllabi] = useState<Syllabus[]>([])
@@ -44,31 +45,40 @@ export function PublicSearchPage() {
   }, [searchQuery, loadPublishedSyllabi])
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="page-container">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Syllabus Search</h1>
-          <p className="text-gray-600">Browse published syllabi in a clean, academic catalog.</p>
+    <div className="min-h-screen bg-[#F4F7F9] py-12 px-6">
+      <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in duration-500">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-secondary-200 pb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-primary-900 tracking-tight">Public Syllabus Catalog</h1>
+            <p className="text-secondary-500 mt-2 font-medium">Access official published academic records and curriculum details.</p>
+          </div>
         </div>
 
-        <div className="card p-6 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-9">
-              <Input
-                placeholder="Search by syllabus / subject / program…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              <p className="mt-2 text-sm text-gray-500">
-                Tip: search by subject code/name or IDs (syllabus / subject / program).
+        <div className="card-academic bg-white border-secondary-200 p-8 shadow-sm">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div className="md:col-span-8">
+              <div className="relative">
+                <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-secondary-400">
+                  <Search size={18} />
+                </div>
+                <Input
+                  className="pl-10 h-12"
+                  placeholder="Search by subject code, name, or program..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <p className="mt-3 text-[11px] font-bold text-secondary-400 uppercase tracking-widest leading-none">
+                Refine search by institutional identifiers or primary keywords.
               </p>
             </div>
-            <div className="md:col-span-3">
+            <div className="md:col-span-4">
               <Select
+                className="h-12"
                 options={[
-                  { value: 'recent', label: 'Sort: Most recent' },
-                  { value: 'oldest', label: 'Sort: Oldest' },
-                  { value: 'id', label: 'Sort: ID' },
+                  { value: 'recent', label: 'Sort: Chronological (Newest)' },
+                  { value: 'oldest', label: 'Sort: Chronological (Oldest)' },
+                  { value: 'id', label: 'Sort: Institutional ID' },
                 ]}
                 value={sort}
                 onChange={(e) => setSort(e.target.value as any)}
@@ -78,38 +88,26 @@ export function PublicSearchPage() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <div key={i} className="card card-hover p-5 animate-pulse">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-2 w-full">
-                    <div className="h-4 bg-gray-200 rounded w-2/3" />
-                    <div className="h-3 bg-gray-200 rounded w-1/2" />
-                  </div>
-                  <div className="h-6 bg-gray-200 rounded-full w-20" />
-                </div>
-                <div className="mt-4 space-y-2">
-                  <div className="h-3 bg-gray-200 rounded w-3/4" />
-                  <div className="h-3 bg-gray-200 rounded w-2/3" />
-                </div>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="card-academic h-48 animate-pulse bg-white border-secondary-100" />
             ))}
           </div>
         ) : (
-          <>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm text-gray-600">
-                {filteredSyllabi.length} result{filteredSyllabi.length === 1 ? '' : 's'}
-              </p>
+          <div className="space-y-6">
+            <div className="flex items-center justify-between border-b border-secondary-100 pb-4">
+              <div className="text-[11px] font-bold text-secondary-400 uppercase tracking-[0.2em]">
+                {filteredSyllabi.length} formal record{filteredSyllabi.length === 1 ? '' : 's'} available
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredSyllabi.length === 0 ? (
                 <div className="col-span-full">
                   <EmptyState
-                    title={searchQuery ? 'No syllabi match your search' : 'No published syllabi available'}
-                    description="Try a different keyword or check back later."
-                    icon={<span className="text-xl">🔎</span>}
+                    title="No Matching Records Found"
+                    description="Our institutional repository does not contain records matching your search criteria."
+                    icon={<Search size={48} className="text-secondary-200" />}
                   />
                 </div>
               ) : (
@@ -117,27 +115,45 @@ export function PublicSearchPage() {
                   <Link
                     key={syllabus.syllabus_id}
                     to={`/public/syllabi/${syllabus.syllabus_id}`}
-                    className="card card-hover p-5 block"
+                    className="card-academic hover:border-primary-300 transition-all flex flex-col group bg-white shadow-sm"
                   >
-                    <div className="flex items-start justify-between mb-3 gap-4">
-                      <div>
-                        <p className="text-sm text-gray-500">Syllabus</p>
-                        <h3 className="text-lg font-semibold text-gray-900">#{syllabus.syllabus_id}</h3>
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <Hash size={12} className="text-primary-400" />
+                          <span className="text-[10px] font-bold text-primary-500 uppercase tracking-widest">Archive #{syllabus.syllabus_id}</span>
+                        </div>
+                        <h3 className="text-lg font-bold text-secondary-900 leading-tight group-hover:text-primary-900 transition-colors truncate">
+                          {syllabus.subject_name || 'Academic Record'}
+                        </h3>
                       </div>
                       <StatusBadge status={syllabus.lifecycle_status} />
                     </div>
-                    <div className="space-y-1 text-sm text-gray-700">
-                      <p>Subject {syllabus.subject_id}</p>
-                      <p>Program {syllabus.program_id}</p>
+
+                    <div className="mt-auto space-y-3 pt-4 border-t border-secondary-100">
+                      <div className="flex items-center gap-2 text-secondary-500">
+                        <BookOpen size={14} className="text-secondary-300 shrink-0" />
+                        <span className="text-xs font-medium truncate">Subject ID: {syllabus.subject_id}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-secondary-500">
+                        <GraduationCap size={14} className="text-secondary-300 shrink-0" />
+                        <span className="text-xs font-medium truncate">Program: {syllabus.program_id}</span>
+                      </div>
+                      <div className="flex items-center justify-between pt-2">
+                        <div className="flex items-center gap-2 text-secondary-400">
+                          <Calendar size={12} />
+                          <span className="text-[10px] font-bold uppercase tracking-wider">{formatDate(syllabus.created_at)}</span>
+                        </div>
+                        <span className="text-primary-700 text-xs font-bold flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          View Details <ArrowUpRight size={12} />
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-gray-500 mt-3">
-                      Created {formatDate(syllabus.created_at)}
-                    </p>
                   </Link>
                 ))
               )}
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>

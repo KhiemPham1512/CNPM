@@ -4,7 +4,6 @@
 
 @layer base {
   :root {
-    /* App-level smoothing (premium feel) */
     color-scheme: light;
   }
 
@@ -12,30 +11,95 @@
     @apply antialiased;
   }
 
-  body {
-    @apply bg-gray-50 text-gray-900;
+  html {
+    scroll-behavior: smooth;
   }
 
-  h1, h2, h3 {
-    @apply tracking-tight;
+  body {
+    @apply bg-[#F4F7F9] text-secondary-800 font-sans text-[15px] leading-relaxed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-sans tracking-tight font-semibold text-primary-900;
+  }
+
+  h1 {
+    @apply text-[24px];
+  }
+
+  h2 {
+    @apply text-[20px];
+  }
+
+  h3 {
+    @apply text-[18px];
   }
 }
 
 @layer components {
   .app-container {
-    @apply min-h-screen bg-gray-50;
+    @apply min-h-screen flex flex-col;
   }
 
-  /* Consistent SaaS page container */
+  /* Academic Navigation */
+  .nav-item {
+    @apply flex items-center space-x-3 px-4 py-2.5 rounded-md transition-colors duration-150;
+  }
+
+  .nav-item-active {
+    @apply bg-primary-800 text-white shadow-sm;
+  }
+
+  .nav-item-inactive {
+    @apply text-primary-300 hover:text-white hover:bg-primary-700/50;
+  }
+
+  /* Academic Card - Professional & Stable */
+  .card-academic {
+    @apply bg-white border border-secondary-200 shadow-sm rounded-lg p-6;
+  }
+
+  /* Buttons - Role-based tones */
+  .btn-primary {
+    @apply px-4 py-2 bg-primary-800 text-white rounded-md hover:bg-primary-900 transition-colors font-medium text-sm disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply px-4 py-2 bg-white text-secondary-700 border border-secondary-300 rounded-md hover:bg-secondary-50 transition-colors font-medium text-sm;
+  }
+
+  .btn-outline {
+    @apply px-4 py-2 bg-transparent text-primary-700 border border-primary-200 rounded-md hover:bg-primary-50 transition-colors font-medium text-sm;
+  }
+
+  .btn-danger {
+    @apply px-4 py-2 bg-danger-50 text-danger-600 border border-danger-100 rounded-md hover:bg-danger-100 transition-colors font-medium text-sm;
+  }
+
+  /* Page Structure */
   .page-container {
-    @apply max-w-6xl mx-auto w-full;
+    @apply max-w-[1400px] mx-auto w-full px-6 py-8;
   }
 
-  /* Premium card surface */
-  .card {
-    @apply bg-white border border-gray-200 rounded-xl shadow-card;
+  .page-header {
+    @apply mb-8 border-b border-secondary-200 pb-6;
   }
-  .card-hover {
-    @apply transition-shadow duration-200 hover:shadow-card-hover;
+
+  /* Academic Tables */
+  .table-academic {
+    @apply min-w-full divide-y divide-secondary-200;
+  }
+
+  .table-academic-th {
+    @apply px-4 py-3 bg-secondary-50 text-left text-xs font-bold text-secondary-500 uppercase tracking-wider;
+  }
+
+  .table-academic-td {
+    @apply px-4 py-4 whitespace-nowrap text-sm text-secondary-600 border-b border-secondary-100;
   }
 }

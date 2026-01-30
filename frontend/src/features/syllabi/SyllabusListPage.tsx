@@ -9,6 +9,7 @@ import { Select } from '../../components/ui/Select'
 import { Button } from '../../components/ui/Button'
 import { useAuth } from '../../app/store/authContext'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { Search, Filter, Hash, User as UserIcon, Calendar, BookOpen } from 'lucide-react'
 
 export function SyllabusListPage() {
   const { state } = useAuth()
@@ -30,7 +31,6 @@ export function SyllabusListPage() {
   const loadSyllabi = useCallback(async () => {
     try {
       setLoading(true)
-      // If lecturer and showMineOnly is true, use mine=true filter
       const data = await syllabusService.list(isLecturer && showMineOnly)
       setSyllabi(data)
     } catch (error) {
@@ -43,12 +43,10 @@ export function SyllabusListPage() {
   const filterSyllabi = useCallback(() => {
     let filtered = [...syllabi]
 
-    // Filter by status
     if (statusFilter !== 'all') {
       filtered = filtered.filter(s => s.lifecycle_status === statusFilter)
     }
 
-    // Filter by search query (search in syllabus_id, subject_id, program_id)
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase()
       filtered = filtered.filter(s =>
@@ -59,7 +57,6 @@ export function SyllabusListPage() {
       )
     }
 
-    // Sort
     if (sort === 'recent') {
       filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     } else if (sort === 'oldest') {
@@ -81,53 +78,68 @@ export function SyllabusListPage() {
     filterSyllabi()
   }, [filterSyllabi])
 
-  const canCreate = state.roles.includes('LECTURER') || state.roles.includes('ADMIN')
+  const canCreate = state.roles.includes('LECTURER')
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="page-container space-y-8 animate-in fade-in duration-500">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-secondary-200 pb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Syllabi</h1>
-          <p className="text-gray-600">Manage, review, and publish syllabi in one place.</p>
+          <h1 className="text-2xl font-bold text-primary-900 tracking-tight">University Syllabus Repository</h1>
+          <p className="text-secondary-500 mt-2 font-medium">Official records of academic curricula and course specifications.</p>
         </div>
         {canCreate && (
           <Link to="/app/syllabi/new">
-            <Button>Create Syllabus</Button>
+            <Button className="flex items-center gap-2">
+              <BookOpen size={16} />
+              Create New Syllabus
+            </Button>
           </Link>
         )}
       </div>
 
-      <div className="card p-6">
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+      <div className="card-academic bg-secondary-50/50 border-secondary-200 p-6">
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-6">
-              <Input
-                placeholder="Search by syllabus ID or names..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+              <div className="relative">
+                <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-secondary-400">
+                  <Search size={16} />
+                </div>
+                <Input
+                  className="pl-10"
+                  placeholder="Search by ID, subject, or curator..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="md:col-span-3">
+              <div className="relative">
+                <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-secondary-400">
+                  <Filter size={16} />
+                </div>
+                <Select
+                  className="pl-10"
+                  options={[
+                    { value: 'all', label: 'All Lifecycle Statuses' },
+                    { value: 'DRAFT', label: 'Draft' },
+                    { value: 'PENDING_REVIEW', label: 'Pending Review' },
+                    { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
+                    { value: 'APPROVED', label: 'Approved' },
+                    { value: 'PUBLISHED', label: 'Published' },
+                  ]}
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                />
+              </div>
             </div>
             <div className="md:col-span-3">
               <Select
                 options={[
-                  { value: 'all', label: 'All Statuses' },
-                  { value: 'DRAFT', label: 'Draft' },
-                  { value: 'PENDING_REVIEW', label: 'Pending Review' },
-                  { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
-                  { value: 'APPROVED', label: 'Approved' },
-                  { value: 'PUBLISHED', label: 'Published' },
-                ]}
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              />
-            </div>
-            <div className="md:col-span-3">
-              <Select
-                options={[
-                  { value: 'recent', label: 'Sort: Most recent' },
+                  { value: 'recent', label: 'Sort: Most Recent' },
                   { value: 'oldest', label: 'Sort: Oldest' },
-                  { value: 'status', label: 'Sort: Status' },
-                  { value: 'id', label: 'Sort: ID' },
+                  { value: 'status', label: 'Sort: Lifecycle' },
+                  { value: 'id', label: 'Sort: Archive ID' },
                 ]}
                 value={sort}
                 onChange={(e) => setSort(e.target.value as any)}
@@ -135,74 +147,65 @@ export function SyllabusListPage() {
             </div>
           </div>
 
-          {isLecturer && (
-            <div className="flex items-center justify-between gap-3">
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showMineOnly}
-                  onChange={(e) => setShowMineOnly(e.target.checked)}
-                  className="mr-2 h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                />
-                <span className="text-sm text-gray-700">My syllabi only</span>
+          <div className="flex items-center justify-between pt-2">
+            {isLecturer ? (
+              <label className="flex items-center cursor-pointer group">
+                <div className="relative flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={showMineOnly}
+                    onChange={(e) => setShowMineOnly(e.target.checked)}
+                    className="w-4 h-4 text-primary-800 border-secondary-300 rounded focus:ring-primary-800 transition-colors"
+                  />
+                </div>
+                <span className="ml-2 text-xs font-bold text-secondary-600 uppercase tracking-widest group-hover:text-primary-800 transition-colors">
+                  Show my records only
+                </span>
               </label>
-              <div className="text-sm text-gray-500">
-                {loading ? 'Loading…' : `${filteredSyllabi.length} result${filteredSyllabi.length === 1 ? '' : 's'}`}
-              </div>
+            ) : <div />}
+            <div className="text-[11px] font-bold text-secondary-400 uppercase tracking-widest">
+              {loading ? 'Analyzing repository...' : `Archive contains ${filteredSyllabi.length} matching record${filteredSyllabi.length === 1 ? '' : 's'}`}
             </div>
-          )}
+          </div>
         </div>
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="card card-hover p-5 animate-pulse">
-              <div className="flex items-start justify-between gap-4">
-                <div className="space-y-2 w-full">
-                  <div className="h-4 bg-gray-200 rounded w-2/3" />
-                  <div className="h-3 bg-gray-200 rounded w-1/2" />
-                </div>
-                <div className="h-6 bg-gray-200 rounded-full w-24" />
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <div className="h-3 bg-gray-200 rounded w-full" />
-                <div className="h-3 bg-gray-200 rounded w-full" />
-              </div>
-              <div className="mt-5 flex gap-2">
-                <div className="h-9 bg-gray-200 rounded-lg w-24" />
-                <div className="h-9 bg-gray-200 rounded-lg w-28" />
-              </div>
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="card-academic h-48 animate-pulse bg-white border-secondary-100" />
           ))}
         </div>
       ) : filteredSyllabi.length === 0 ? (
         <EmptyState
-          title="No syllabi found"
-          description="Try adjusting your filters or create a new syllabus draft."
-          icon={<span className="text-xl">📚</span>}
+          title="Archive Search Results Empty"
+          description="We could not find any syllabus matching your current filter criteria."
+          icon={<Search size={48} className="text-secondary-200" />}
           action={
             canCreate ? (
               <Link to="/app/syllabi/new">
-                <Button>Create Syllabus</Button>
+                <Button variant="outline">Initialize New Draft</Button>
               </Link>
             ) : null
           }
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {filteredSyllabi.map((s) => {
             const canEdit = canEditSyllabus(s)
             return (
-              <div key={s.syllabus_id} className="card card-hover p-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-sm text-gray-500">Syllabus</p>
-                    <h3 className="text-lg font-semibold text-gray-900 leading-tight">
-                      {s.subject_name || `Syllabus #${s.syllabus_id}`}
+              <div key={s.syllabus_id} className="card-academic hover:border-primary-200 transition-all flex flex-col group">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <Hash size={12} className="text-primary-400" />
+                      <span className="text-[10px] font-bold text-primary-500 uppercase tracking-widest">Record #{s.syllabus_id}</span>
+                    </div>
+                    <h3 className="text-lg font-bold text-secondary-900 leading-tight group-hover:text-primary-900 transition-colors truncate">
+                      {s.subject_name || 'Unnamed Subject'}
                     </h3>
-                    <p className="text-sm text-gray-600 mt-1">
-                      {s.program_name || `Program ${s.program_id}`}
+                    <p className="text-sm text-secondary-500 font-medium mt-1">
+                      {s.program_name || `Program ID: ${s.program_id}`}
                     </p>
                   </div>
                   <div className="shrink-0">
@@ -210,28 +213,38 @@ export function SyllabusListPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div className="text-gray-600">
-                    <span className="text-gray-500">Owner:</span> {s.owner_name || s.owner_lecturer_id}
+                <div className="mt-auto pt-6 border-t border-secondary-100 flex flex-col gap-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="flex items-center gap-2">
+                      <UserIcon size={14} className="text-secondary-300" />
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-bold text-secondary-400 uppercase tracking-wider leading-none">Curator</p>
+                        <p className="text-xs font-bold text-secondary-700 truncate mt-0.5">{s.owner_name || 'Institutional'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Calendar size={14} className="text-secondary-300" />
+                      <div className="min-w-0">
+                        <p className="text-[9px] font-bold text-secondary-400 uppercase tracking-wider leading-none">Last Entry</p>
+                        <p className="text-xs font-bold text-secondary-700 truncate mt-0.5">{formatDate(s.created_at)}</p>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-gray-600 text-right">
-                    <span className="text-gray-500">Created:</span> {formatDate(s.created_at)}
-                  </div>
-                </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <Link to={`/app/syllabi/${s.syllabus_id}`}>
-                    <Button variant="outline" size="sm">View</Button>
-                  </Link>
-                  {canEdit ? (
-                    <Link to={`/app/syllabi/${s.syllabus_id}/edit`}>
-                      <Button size="sm">Continue editing</Button>
+                  <div className="flex items-center gap-2">
+                    <Link to={`/app/syllabi/${s.syllabus_id}`} className="flex-1">
+                      <Button variant="outline" size="sm" className="w-full">Explore Record</Button>
                     </Link>
-                  ) : (
-                    <Link to={`/app/syllabi/${s.syllabus_id}/compare`}>
-                      <Button variant="secondary" size="sm">Compare versions</Button>
-                    </Link>
-                  )}
+                    {canEdit ? (
+                      <Link to={`/app/syllabi/${s.syllabus_id}/edit`} className="flex-1">
+                        <Button size="sm" className="w-full">Modify Draft</Button>
+                      </Link>
+                    ) : (
+                      <Link to={`/app/syllabi/${s.syllabus_id}/compare`} className="flex-1">
+                        <Button variant="secondary" size="sm" className="w-full">Version History</Button>
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
             )

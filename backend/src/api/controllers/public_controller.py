@@ -266,9 +266,10 @@ def subscribe_syllabus(syllabus_id: int) -> Tuple[Response, int]:
 
 @bp.route('/syllabi/<int:syllabus_id>/feedback', methods=['POST'])
 @token_required
+@role_required('STUDENT')
 def submit_feedback(syllabus_id: int) -> Tuple[Response, int]:
     """
-    Submit feedback for a syllabus (Student/Public - requires authentication)
+    Submit feedback for a syllabus (Student only - requires authentication)
     ---
     post:
       summary: Submit feedback for a syllabus
@@ -302,78 +303,74 @@ def submit_feedback(syllabus_id: int) -> Tuple[Response, int]:
       responses:
         201:
           description: Feedback submitted successfully
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    type: object
-                    properties:
-                      feedback_id:
-                        type: integer
-                      syllabus_id:
-                        type: integer
-                      content:
-                        type: string
-                  message:
-                    type: string
-                    example: "Feedback submitted successfully"
         400:
-          description: Invalid input
+          description: Invalid input or syllabus not published
+        403:
+          description: Forbidden (Not a student)
         404:
-          description: Syllabus not found or not published
+          description: Syllabus not found
         401:
           description: Unauthorized
+        422:
+          description: Validation error
     """
     db = get_db_session()
     try:
         user_id = get_user_id_from_token()
         data = request.get_json() or {}
         
-        if 'content' not in data or not data['content'].strip():
-            return validation_error_response({'content': ['Feedback content is required']})
+        # Validation checks (Step 3)
+        content = data.get('content', '').strip()
+        if not content:
+            return validation_error_response({'content': ['Feedback content is required and cannot be empty']})
         
-        # Verify syllabus exists and is published
+        if len(content) > 2000:
+            return validation_error_response({'content': ['Feedback content exceeds maximum length (2000 characters)']})
+
+        rating = data.get('rating', 0)
+        if not isinstance(rating, int) or not (0 <= rating <= 5):
+            return validation_error_response({'rating': ['Rating must be an integer between 0 and 5']})
+        
+        # Verify syllabus exists and is published (Step 4)
         syllabus_service = container.syllabus_service(db)
         syllabus = syllabus_service.get_by_id(syllabus_id)
         
         if not syllabus:
-            return not_found_response('Syllabus not found')
+            return not_found_response('Syllabus record not found')
         
         if syllabus.lifecycle_status != 'PUBLISHED':
-            return error_response('Can only submit feedback for published syllabi', 400)
+            # Requirement BR-02: Feedback only for published syllabi
+            return error_response('Institutional policy: Feedback is restricted to published academic records', 400)
         
         if not syllabus.current_version_id:
-            return error_response('Syllabus has no version', 400)
+            return error_response('Syllabus has no provisioned version for feedback', 400)
         
-        # Create feedback
+        # Create and save feedback (Step 5)
         from infrastructure.models.feedback import Feedback
         feedback = Feedback(
             syllabus_id=syllabus_id,
             version_id=syllabus.current_version_id,
             author_user_id=user_id,
-            rating=data.get('rating', 0),  # Default 0 if not provided
-            content=data['content'].strip(),
+            rating=rating,
+            content=content,
             created_at=datetime.now(timezone.utc)
         )
         db.add(feedback)
         db.commit()
         
+        # Response (Step 6)
         return success_response(
             data={
                 'feedback_id': feedback.feedback_id,
                 'syllabus_id': feedback.syllabus_id,
                 'content': feedback.content,
                 'rating': feedback.rating,
+                'created_at': feedback.created_at.isoformat()
             },
-            message='Feedback submitted successfully',
+            message='Institutional feedback recorded successfully',
             status_code=201
         )
     except Exception as e:
         db.rollback()
-        logger.exception(f"Error submitting feedback for syllabus {syllabus_id}: {e}")
-        return error_response('Failed to submit feedback', 500)
+        logger.exception(f"Error recording feedback for syllabus {syllabus_id}: {e}")
+        return error_response('Internal error while recording academic feedback', 500)

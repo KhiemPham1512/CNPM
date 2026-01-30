@@ -16,43 +16,43 @@ interface TableProps<T> {
 export function Table<T extends Record<string, any>>({
   columns,
   data,
-  emptyMessage = 'No data available',
+  emptyMessage = 'No records found in the repository',
 }: TableProps<T>) {
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200">
-        <thead className="bg-gray-50">
+    <div className="overflow-x-auto border border-secondary-200 rounded-lg">
+      <table className="min-w-full divide-y divide-secondary-200">
+        <thead className="bg-secondary-50">
           <tr>
             {columns.map(column => (
               <th
                 key={column.key}
-                className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                className="px-6 py-4 text-left text-[11px] font-bold text-secondary-500 uppercase tracking-widest"
               >
                 {column.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="bg-white divide-y divide-gray-200">
+        <tbody className="bg-white divide-y divide-secondary-100">
           {data.length === 0 ? (
             <tr>
               <td
                 colSpan={columns.length}
-                className="px-6 py-4 text-center text-gray-500"
+                className="px-6 py-12 text-center text-sm text-secondary-400 italic"
               >
                 {emptyMessage}
               </td>
             </tr>
           ) : (
             data.map((item, index) => (
-              <tr key={index} className="hover:bg-gray-50 transition-colors">
+              <tr key={index} className="hover:bg-secondary-50 transition-colors group">
                 {columns.map(column => (
-                  <td key={column.key} className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                  <td key={column.key} className="px-6 py-4 whitespace-nowrap text-sm text-secondary-700">
                     {column.render
                       ? column.render(item)
                       : column.accessor
-                      ? column.accessor(item)
-                      : item[column.key]}
+                        ? column.accessor(item)
+                        : item[column.key]}
                   </td>
                 ))}
               </tr>

@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '../../app/store/authContext'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
+import { Eye, EyeOff, BookMarked, ShieldCheck, Lock } from 'lucide-react'
 
 const loginSchema = z.object({
-  username: z.string().min(1, 'Username is required'),
-  password: z.string().min(1, 'Password is required'),
+  username: z.string().min(1, 'Institutional ID is required'),
+  password: z.string().min(1, 'Security credential is required'),
 })
 
 type LoginFormData = z.infer<typeof loginSchema>
@@ -36,95 +37,97 @@ export function LoginPage() {
       await login(data.username, data.password)
       navigate('/app/dashboard')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid username or password')
+      setError(err instanceof Error ? err.message : 'Authentication failed. Please check credentials.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 border border-gray-200">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">SMD</h1>
-          <p className="text-gray-600">Syllabus Management & Digitization</p>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[#F4F7F9] px-4 font-sans">
+      <div className="max-w-[440px] w-full">
+        <div className="text-center mb-10">
+          <div className="flex items-center justify-center mb-6">
+            <div className="bg-primary-900 text-white p-3 rounded shadow-sm">
+              <BookMarked size={36} />
+            </div>
+          </div>
+          <h1 className="text-2xl font-bold text-primary-900 tracking-tight leading-tight">Syllabus Management & Digitization</h1>
+          <p className="text-secondary-500 font-bold text-[11px] uppercase tracking-[0.2em] mt-3">University Scholarly Repository</p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          <Input
-            label="Username"
-            type="text"
-            placeholder="Enter your username"
-            error={errors.username?.message}
-            {...register('username')}
-          />
-
-          <div className="w-full">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter your password"
-                className={`
-                  w-full px-4 py-2 pr-12 bg-white border border-gray-300 rounded-lg
-                  text-gray-900 placeholder-gray-500
-                  focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent
-                  disabled:opacity-50 disabled:cursor-not-allowed
-                  ${errors.password ? 'border-red-500' : ''}
-                `}
-                {...register('password')}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-gray-500 hover:text-gray-700"
-                disabled={loading}
-              >
-                {showPassword ? (
-                  // Eye-off
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 3l18 18M10.58 10.58A3 3 0 0012 15a3 3 0 002.12-.88M9.88 5.09A10.94 10.94 0 0112 5c7 0 10 7 10 7a18.6 18.6 0 01-3.16 4.19M6.24 6.24A18.6 18.6 0 002 12s3 7 10 7c1.1 0 2.14-.16 3.12-.46"
-                    />
-                  </svg>
-                ) : (
-                  // Eye
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"
-                    />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
-                  </svg>
-                )}
-              </button>
+        <div className="bg-white border border-secondary-200 shadow-sm p-10 rounded-md">
+          <div className="flex items-center gap-3 mb-8 border-b border-secondary-100 pb-4">
+            <div className="p-2 bg-secondary-100 text-secondary-600 rounded">
+              <Lock size={16} />
             </div>
-            {errors.password?.message && (
-              <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
+            <div>
+              <h2 className="text-sm font-bold text-secondary-800 uppercase tracking-wider">Authorized Access</h2>
+              <p className="text-[10px] text-secondary-400 font-medium">Please authenticate to continue to the system.</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            <Input
+              label="Institutional ID"
+              type="text"
+              placeholder="Username"
+              error={errors.username?.message}
+              {...register('username')}
+            />
+
+            <div className="w-full">
+              <label className="block text-xs font-bold text-secondary-500 uppercase tracking-wider mb-2">Security Credential</label>
+              <div className="relative group">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Password"
+                  className={`
+                    w-full px-3 py-2 pr-10 bg-white border border-secondary-300 rounded
+                    text-secondary-900 text-sm placeholder-secondary-400
+                    focus:outline-none focus:ring-2 focus:ring-primary-500/10 focus:border-primary-500 transition-all
+                    disabled:opacity-50 disabled:cursor-not-allowed
+                    ${errors.password ? 'border-danger-600' : ''}
+                  `}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute inset-y-0 right-0 flex items-center justify-center px-3 text-secondary-400 hover:text-primary-800 transition-colors"
+                  disabled={loading}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {errors.password?.message && (
+                <p className="mt-1 text-xs font-semibold text-danger-600">{errors.password.message}</p>
+              )}
+            </div>
+
+            {error && (
+              <div className="bg-danger-50 border border-danger-100 text-danger-700 px-4 py-3 rounded text-[12px] font-bold flex items-start gap-3">
+                <ShieldCheck size={18} className="shrink-0 mt-0.5 text-danger-600" />
+                <span>{error}</span>
+              </div>
             )}
+
+            <Button type="submit" className="w-full h-11" disabled={loading} variant="primary">
+              {loading ? 'Authenticating...' : 'Sign In to Portal'}
+            </Button>
+          </form>
+        </div>
+
+        <div className="mt-12 text-center space-y-4">
+          <p className="text-[11px] text-secondary-400 font-bold uppercase tracking-widest">
+            Institutional Technical Support: <span className="text-secondary-600 underline cursor-pointer">Contact Administration</span>
+          </p>
+          <div className="flex justify-center items-center gap-6 text-[10px] text-secondary-300 font-bold uppercase tracking-widest pt-4 border-t border-secondary-100">
+            <span>Security Policy</span>
+            <span>Usage Guidelines</span>
+            <span>&copy; 2026 SMD System</span>
           </div>
-
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-              {error}
-            </div>
-          )}
-
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'Logging in...' : 'Login'}
-          </Button>
-
-          <div className="text-center text-sm text-gray-600">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-primary-600 hover:text-primary-700 font-medium">
-              Register
-            </Link>
-          </div>
-        </form>
+        </div>
       </div>
     </div>
   )

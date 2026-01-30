@@ -17,28 +17,30 @@ export function Tabs({ tabs, defaultTab }: TabsProps) {
   const activeTabContent = tabs.find(tab => tab.id === activeTab)?.content
 
   return (
-    <div>
-      <div className="border-b border-gray-200">
-        <nav className="flex space-x-2">
+    <div className="space-y-6">
+      <div className="border-b border-secondary-200">
+        <nav className="flex space-x-6">
           {tabs.map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`
-                py-2.5 px-4 rounded-lg font-medium text-sm transition-colors duration-200
-                ${
-                  activeTab === tab.id
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                pb-4 px-1 text-[13px] font-bold uppercase tracking-widest transition-all relative
+                ${activeTab === tab.id
+                  ? 'text-primary-800'
+                  : 'text-secondary-400 hover:text-secondary-600'
                 }
               `}
             >
               {tab.label}
+              {activeTab === tab.id && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-800 rounded-full" />
+              )}
             </button>
           ))}
         </nav>
       </div>
-      <div className="mt-6">{activeTabContent}</div>
+      <div className="animate-in fade-in duration-300">{activeTabContent}</div>
     </div>
   )
 }
