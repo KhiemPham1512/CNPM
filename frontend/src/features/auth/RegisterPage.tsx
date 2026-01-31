@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { authService } from '../../services/authService'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
-import { BookMarked, UserPlus, ShieldLock, Mail, User, Info } from 'lucide-react'
+import { BookMarked, UserPlus, Info } from 'lucide-react'
 
 const registerSchema = z.object({
   username: z.string().min(3, 'Institutional ID must be at least 3 characters'),

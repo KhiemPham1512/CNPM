@@ -3,7 +3,7 @@ from typing import Tuple
 from flask import Blueprint, Response, request
 from api.responses import success_response, error_response, not_found_response, validation_error_response
 from api.message_codes import err, MSG07_CONFLICT_DUPLICATE
-from api.utils.authz import token_required, get_user_id_from_token
+from api.utils.authz import token_required, role_required, get_user_id_from_token
 from api.utils.db import get_db_session
 from dependency_container import container
 from sqlalchemy.exc import IntegrityError
