@@ -31,23 +31,32 @@ def _openai_chat(messages: List[Dict[str, str]]) -> str:
         raise RuntimeError("OPENAI_API_KEY is not configured")
 
     model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    url = "https://api.openai.com/v1/chat/completions"
+    base_url = os.environ.get("AI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    url = f"{base_url}/chat/completions"
+
     body = json.dumps(
         {
             "model": model,
             "messages": messages,
             "temperature": 0.3,
-            "max_tokens": 900,
+            "max_tokens": 1500, # Increased for Thinking models
         }
     ).encode("utf-8")
+
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
+    
+    # Optional headers for OpenRouter
+    if "openrouter.ai" in url:
+        headers["HTTP-Referer"] = "https://github.com/KhiemPham1512/CNPM-SMD"
+        headers["X-Title"] = "SMD Chatbot"
 
     req = urllib.request.Request(
         url,
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
+        headers=headers,
         method="POST",
     )
 

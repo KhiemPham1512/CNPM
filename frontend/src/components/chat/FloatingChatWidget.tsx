@@ -59,7 +59,7 @@ export function FloatingChatWidget() {
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Hi! I’m SMD AI Assistant. How can I help?',
+      text: 'Hi! I’m SMD AI Assistant (using LiquidAI). How can I help?',
     },
   ])
   const [input, setInput] = useState('')
@@ -219,7 +219,7 @@ export function FloatingChatWidget() {
         <div className="fixed bottom-6 right-6 z-50 w-[380px] max-w-[calc(100vw-3rem)] rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden flex flex-col h-[600px]">
           <div className="flex items-center justify-between px-4 py-4 bg-gray-50 border-b border-gray-200">
             <div>
-              <p className="text-sm font-bold text-gray-900">SMD AI Assistant</p>
+              <p className="text-sm font-bold text-gray-900">SMD AI Assistant (LiquidAI)</p>
               <p className="text-[11px] text-gray-500 uppercase tracking-wider font-medium">
                 {mode === 'chat' ? 'Intelligent Help' : 'Version Comparison'}
               </p>
@@ -308,8 +308,8 @@ export function FloatingChatWidget() {
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${m.role === 'user'
-                    ? 'bg-primary-600 text-white rounded-tr-none'
-                    : 'bg-gray-100 text-gray-800 rounded-tl-none border border-gray-200'
+                  ? 'bg-primary-600 text-white rounded-tr-none'
+                  : 'bg-gray-100 text-gray-800 rounded-tl-none border border-gray-200'
                   }`}>
                   <div className="whitespace-pre-wrap leading-relaxed">{m.text}</div>
                 </div>

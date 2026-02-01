@@ -90,8 +90,8 @@ const App = () => {
           <div className="chat-header">
             <div className="header-info">
               <ChatbotIcon />
-              <h3>ChatBot</h3>
-              <p>Online</p>
+              <h3>LiquidAI Assistant</h3>
+              <p>Powered by LFM-2.5</p>
             </div>
             <button
               onClick={() => setShowChatbot(false)}
@@ -105,7 +105,7 @@ const App = () => {
             <div className="message bot-message">
               <ChatbotIcon />
               <p className="message-text">
-                Hey there 🧐 <br /> How can I assist you today?
+                Chào bạn! 🧐 <br /> Tôi là trợ lý LiquidAI. Tôi có thể giúp gì cho bạn hôm nay?
               </p>
             </div>
 

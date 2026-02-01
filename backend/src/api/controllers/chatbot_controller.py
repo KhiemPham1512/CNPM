@@ -128,7 +128,9 @@ def chat() -> Tuple[Response, int]:
         )
 
     model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    url = "https://api.openai.com/v1/chat/completions"
+    base_url = os.environ.get("AI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    url = f"{base_url}/chat/completions"
+    
     body = json.dumps(
         {
             "model": model,
@@ -137,13 +139,20 @@ def chat() -> Tuple[Response, int]:
         }
     ).encode("utf-8")
 
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
+    
+    # Optional headers for OpenRouter
+    if "openrouter.ai" in url:
+        headers["HTTP-Referer"] = "https://github.com/KhiemPham1512/CNPM-SMD"
+        headers["X-Title"] = "SMD Chatbot"
+
     req = urllib.request.Request(
         url,
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
+        headers=headers,
         method="POST",
     )
 
