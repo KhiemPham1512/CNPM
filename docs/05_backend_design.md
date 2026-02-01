@@ -72,4 +72,5 @@ Một số endpoint trả **404** cho Student khi truy cập unpublished để t
 
 - Chatbot proxy endpoint: `POST /chatbot/chat` (gọi OpenAI từ server).
 - (Optional) AI endpoints cho summary/diff/CLO–PLO: nhóm `/ai/*` (yêu cầu permission nội bộ).
+- **Feedback & Rejections**: `GET /syllabi/{id}/feedback` (Xem tập trung feedback sinh viên và lý do reject).
 

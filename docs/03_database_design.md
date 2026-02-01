@@ -9,7 +9,7 @@
 
 ### 1.1. Database Schema
 
-Hệ thống sử dụng **25+ tables** để quản lý:
+Hệ thống sử dụng **27 tables** để quản lý:
 - Users và Roles
 - Syllabi và Versions
 - Subjects, Programs, Departments

@@ -31,7 +31,7 @@ Hệ thống SMD quản lý đề cương qua **5 trạng thái** với **7 tran
     │ (editable)    │      │
     └───────┬───────┘      │ HOD rejects
             │ LECTURER      │ or
-            │ submits       │ AA rejects to PENDING_REVIEW
+            │ submits       │ AA rejects to DRAFT
             ↓               │
     ┌───────────────────┐  │
     │  PENDING_REVIEW   │──┘
@@ -42,7 +42,7 @@ Hệ thống SMD quản lý đề cương qua **5 trạng thái** với **7 tran
     ┌───────────────────┐
     │ PENDING_APPROVAL  │──┐
     │   (AA review)     │  │ AA rejects
-    └───────┬───────────┘  │ (back to PENDING_REVIEW)
+    └───────┬───────────┘  │ (back to DRAFT)
             │ AA approves  │
             ↓              ↓
     ┌────────────────┐
@@ -70,7 +70,7 @@ Hệ thống SMD quản lý đề cương qua **5 trạng thái** với **7 tran
 | 2 | PENDING_REVIEW | PENDING_APPROVAL | HOD | `/syllabi/{id}/hod-approve` | POST |
 | 3 | PENDING_REVIEW | DRAFT | HOD | `/syllabi/{id}/hod-reject` | POST |
 | 4 | PENDING_APPROVAL | APPROVED | AA | `/syllabi/{id}/aa-approve` | POST |
-| 5 | PENDING_APPROVAL | PENDING_REVIEW | AA | `/syllabi/{id}/aa-reject` | POST |
+| 5 | PENDING_APPROVAL | DRAFT | AA | `/syllabi/{id}/aa-reject` | POST |
 | 6 | APPROVED | PUBLISHED | ADMIN, PRINCIPAL | `/syllabi/{id}/publish` | POST |
 | 7 | PUBLISHED | APPROVED | ADMIN, PRINCIPAL | `/syllabi/{id}/unpublish` | POST |
 
@@ -128,8 +128,10 @@ Hệ thống SMD quản lý đề cương qua **5 trạng thái** với **7 tran
 - ✅ Tạo syllabus mới
 - ✅ Edit syllabus riêng (chỉ DRAFT)
 - ✅ Upload/manage files (chỉ DRAFT)
+- ✅ View và download files
 - ✅ Submit for review
 - ✅ Delete draft version (own syllabus, DRAFT only)
+- ✅ **View Feedback & Rejections:** Xem lý do bị reject từ HOD/AA và feedback từ sinh viên tại endpoint `GET /syllabi/{id}/feedback`
 - ❌ Không thể approve/reject
 - ❌ Không thể publish
 
@@ -217,13 +219,13 @@ Hệ thống SMD quản lý đề cương qua **5 trạng thái** với **7 tran
           "comment": "Cần chỉnh sửa theo quy định XYZ..."
         }
         ```
-      - Chuyển PENDING_APPROVAL → PENDING_REVIEW
-      - HOD cần review lại
+      - Chuyển PENDING_APPROVAL → DRAFT
+      - LECTURER nhận notification để sửa lại
 
 **Quyền hạn:**
 - ✅ Xem danh sách pending approvals
 - ✅ Approve syllabi (PENDING_APPROVAL → APPROVED)
-- ✅ Reject syllabi (PENDING_APPROVAL → PENDING_REVIEW)
+- ✅ Reject syllabi (PENDING_APPROVAL → DRAFT)
 - ❌ Không thể edit hoặc tạo syllabus
 - ❌ Không thể publish trực tiếp
 
@@ -432,7 +434,7 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 | HOD approves (→ PENDING_APPROVAL) | All AAs |
 | HOD rejects (→ DRAFT) | Syllabus owner (LECTURER) |
 | AA approves (→ APPROVED) | All PRINCIPALs, ADMINs |
-| AA rejects (→ PENDING_REVIEW) | All HODs |
+| AA rejects (→ DRAFT) | Syllabus owner (LECTURER) |
 | PRINCIPAL publishes (→ PUBLISHED) | Syllabus subscribers + owner |
 | Syllabus updated after published | All subscribers |
 
@@ -444,7 +446,46 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 
 ---
 
-## 6. AI Features trong Workflow
+## 6. View Feedback & Rejection Reasons (New)
+
+Lecturer có thể theo dõi lý do tại sao đề cương bị từ chối hoặc xem góp ý của sinh viên thông qua endpoint tập trung.
+
+### 6.1. Endpoint: `GET /syllabi/{id}/feedback`
+
+**Đối tượng sử dụng:** Lecturer (owner), HOD, AA, Admin, Principal.
+
+**Dữ liệu trả về:**
+Danh sách các "comment" được sắp xếp theo thời gian mới nhất, bao gồm:
+- **REJECT_BY_HOD / REJECT_BY_AA:** Lý do từ chối từ các cấp duyệt.
+- **STUDENT_FEEDBACK:** Góp ý, đánh giá từ sinh viên (đối với bản đã công bố).
+
+**Ví dụ response:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "type": "REJECT_BY_AA",
+      "author": "Nguyễn Văn AA",
+      "content": "Cần bổ sung thêm tài liệu tham khảo năm 2023.",
+      "created_at": "2026-01-31T10:00:00Z",
+      "version_no": 1
+    },
+    {
+      "type": "STUDENT_FEEDBACK",
+      "author": "Trần Văn Sinh Viên",
+      "content": "Mục tiêu môn học hơi khó hiểu.",
+      "rating": 4,
+      "created_at": "2026-01-30T15:30:00Z",
+      "version_no": 1
+    }
+  ]
+}
+```
+
+---
+
+## 7. AI Features trong Workflow
 
 ### 6.1. AI Summary
 
@@ -499,9 +540,9 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 
 ---
 
-## 7. Edge Cases & Error Handling
+## 8. Edge Cases & Error Handling
 
-### 7.1. Invalid Transitions
+### 8.1. Invalid Transitions
 
 **Attempt:** LECTURER tries to approve own syllabus
 
@@ -513,7 +554,7 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 }
 ```
 
-### 7.2. Edit Non-DRAFT Syllabus
+### 8.2. Edit Non-DRAFT Syllabus
 
 **Attempt:** `PUT /syllabi/{id}` when status = PENDING_REVIEW
 
@@ -525,7 +566,7 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 }
 ```
 
-### 7.3. Upload File in Non-DRAFT
+### 8.3. Upload File in Non-DRAFT
 
 **Attempt:** Upload file when status = PUBLISHED
 
@@ -537,7 +578,7 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 }
 ```
 
-### 7.4. Delete Published Syllabus
+### 8.4. Delete Published Syllabus
 
 **Attempt:** `DELETE /syllabi/{id}` when status = PUBLISHED
 
@@ -547,7 +588,7 @@ Notifications được tạo **best-effort** (không bao giờ fail workflow ch�
 
 ---
 
-## 8. Summary: Workflow Best Practices
+## 9. Summary: Workflow Best Practices
 
 1. **Test với demo users:** Sử dụng 6 demo accounts để test toàn bộ workflow (xem `demo-users.md`)
 

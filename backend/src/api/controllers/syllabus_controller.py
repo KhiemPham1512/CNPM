@@ -975,7 +975,7 @@ def hod_reject(syllabus_id: int) -> Tuple[Response, int]:
                 'reason': ['Rejection reason is required']
             })
         
-        syllabus = syllabus_service.hod_reject(syllabus_id, role, reason=reason)
+        syllabus = syllabus_service.hod_reject(syllabus_id, role, reason=reason, user_id=user_id)
         syllabus_data = response_schema.dump(syllabus)
         return success_response(data=syllabus_data, message='Syllabus rejected by HOD successfully')
     except ValidationException as e:
@@ -1175,7 +1175,7 @@ def aa_reject(syllabus_id: int) -> Tuple[Response, int]:
             })
         
         # Reject - validate PENDING_APPROVAL status + require reason
-        syllabus = syllabus_service.aa_reject(syllabus_id, role, reason=reason)
+        syllabus = syllabus_service.aa_reject(syllabus_id, role, reason=reason, user_id=user_id)
         syllabus_data = response_schema.dump(syllabus)
         return success_response(data=syllabus_data, message='Syllabus rejected by AA successfully')
     except ValidationException as e:
@@ -1633,3 +1633,74 @@ def get_version_workflow(syllabus_id: int, version_id: int) -> Tuple[Response, i
         logger.exception(f"Error getting workflow info for version {version_id}: {e}")
         return error_response('Failed to retrieve workflow information', 500)
 
+@bp.route('/<int:syllabus_id>/feedback', methods=['GET'])
+@token_required
+def get_syllabus_feedback(syllabus_id: int) -> Tuple[Response, int]:
+    """
+    Get all feedback and rejection comments for a syllabus (Lecturer/Admin/HOD/AA)
+    ---
+    get:
+      summary: Get all feedback and rejection comments for a syllabus
+      security:
+        - Bearer: []
+      tags:
+        - Syllabi
+      parameters:
+        - name: syllabus_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID of the syllabus
+      responses:
+        200:
+          description: Feedback list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                        author:
+                          type: string
+                        content:
+                          type: string
+                        created_at:
+                          type: string
+                        version_no:
+                          type: integer
+        404:
+          description: Syllabus not found
+        500:
+          description: Internal server error
+    """
+    db = get_db_session()
+    try:
+        user_id = get_user_id_from_token()
+        syllabus_service = container.syllabus_service(db)
+        
+        # Verify access: Owner, Admin, HOD, AA, Principal can see feedback
+        syllabus = syllabus_service.get_syllabus_by_id(syllabus_id)
+        if not syllabus:
+            return not_found_response('Syllabus not found')
+            
+        user_roles = get_user_roles(user_id, db)
+        is_owner = syllabus.owner_lecturer_id == user_id
+        is_privileged = any(r in [ROLE_ADMIN, ROLE_HOD, ROLE_AA, ROLE_PRINCIPAL] for r in user_roles)
+        
+        if not (is_owner or is_privileged):
+            return error_response('You do not have permission to view feedback for this syllabus', 403)
+            
+        feedback = syllabus_service.get_syllabus_feedback(syllabus_id)
+        return success_response(data=feedback, message='Syllabus feedback retrieved successfully')
+    except Exception as e:
+        logger.exception(f"Error getting feedback for syllabus {syllabus_id}: {e}")
+        return error_response('Failed to retrieve feedback', 500)

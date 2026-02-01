@@ -24,6 +24,7 @@ Tài liệu mô tả cách kiểm thử để demo ổn định (CNPM).
   - Download attachment: mở signed URL (tab mới)
   - Storage disabled: thấy banner “File storage is disabled” + hướng dẫn bật `FILE_STORAGE_ENABLED=true` trong `backend/.env` và restart backend
 - Submit for review
+
 ### 2.1.1. Floating AI Chatbox (authenticated)
 - Truy cập bất kỳ trang `/app/*` (vd: `/app/dashboard`)
 - Thấy nút chat tròn ở góc dưới phải
@@ -71,7 +72,24 @@ cd backend\src
 python -m unittest -q tests.test_ai_rbac
 ```
 
----## 4. Curl demo (Delete Draft)
+---
+
+## 4. Verification Scripts
+
+Backend cung cấp các scripts trong `backend/src/scripts/` để hỗ trợ kiểm tra và setup hệ thống:
+
+- **`init_db.py`**: Khởi tạo cấu trúc database (tạo tables).
+- **`seed_demo.py`**: Tạo 6 tài khoản demo mặc định (admin, lecturer, hod, aa, principal, student).
+- **`seed_mvp.py`**: Tạo dữ liệu mẫu đầy đủ (Department, Program, Subject, Syllabus Draft) để test workflow.
+- **`test_connection.py`**: Kiểm tra kết nối tới MSSQL Server.
+- **`db_diagnosis.py`**: Chẩn đoán tình trạng database và các bảng.
+- **`test_delete.py`**: Kiểm tra phân quyền xóa đề cương.
+- **`check_supabase.py`**: Kiểm tra kết nối và cấu hình Supabase Storage.
+- **`ai_worker.py`**: Worker xử lý các tác vụ AI (SUMMARY, DIFF, CLO-PLO) nếu chạy mode microservice.
+
+---
+
+## 5. Curl demo (Delete Draft)
 
 Giả sử backend chạy tại `http://127.0.0.1:9999`.
 
@@ -79,14 +97,20 @@ Giả sử backend chạy tại `http://127.0.0.1:9999`.
 # 1) Login lecturer
 TOKEN="$(curl -sS -X POST http://127.0.0.1:9999/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"lecturer","password":"lecturer123"}' | jq -r '.data.token')"# 2) Create draft
+  -d '{"username":"lecturer","password":"lecturer123"}' | jq -r '.data.token')"
+
+# 2) Create draft
 CREATE="$(curl -sS -X POST http://127.0.0.1:9999/syllabi/ \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"subject_id":1,"program_id":1}')"
 SYLLABUS_ID="$(echo "$CREATE" | jq -r '.data.syllabus_id')"
-VERSION_ID="$(echo "$CREATE" | jq -r '.data.draft_version_id')"# 3) Delete draft version
+VERSION_ID="$(echo "$CREATE" | jq -r '.data.draft_version_id')"
+
+# 3) Delete draft version
 curl -sS -X DELETE "http://127.0.0.1:9999/syllabi/$SYLLABUS_ID/versions/$VERSION_ID" \
-  -H "Authorization: Bearer $TOKEN"# 4) Verify deleted
+  -H "Authorization: Bearer $TOKEN"
+
+# 4) Verify deleted
 curl -i -sS "http://127.0.0.1:9999/syllabi/$SYLLABUS_ID" -H "Authorization: Bearer $TOKEN"
 ```

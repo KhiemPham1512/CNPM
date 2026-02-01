@@ -375,7 +375,7 @@ class SyllabusService:
             logger.exception(f"Failed to HOD approve syllabus {syllabus_id}: {e}")
             raise
 
-    def hod_reject(self, syllabus_id: int, role: str, reason: str = None) -> Syllabus:
+    def hod_reject(self, syllabus_id: int, role: str, reason: str = None, user_id: int = None) -> Syllabus:
         """
         HOD rejects syllabus (PENDING_REVIEW -> DRAFT).
         Reason is required for rejection.
@@ -417,11 +417,17 @@ class SyllabusService:
                     version.workflow_status = self.DRAFT
                     self.session.flush()
                     
-                    # Create review comment for rejection reason
-                    # Note: This requires review_round_id - for now, we'll create a simple comment
-                    # In a full implementation, you'd create a ReviewRound first
-                    # For stub, we'll just log the reason
-                    logger.info(f"HOD rejection reason for version {version.version_id}: {reason}")
+                    # Create workflow action record for audit trail
+                    if user_id:
+                        from infrastructure.models.workflow_action import WorkflowAction
+                        workflow_action = WorkflowAction(
+                            version_id=version.version_id,
+                            actor_user_id=user_id,
+                            action_type='REJECT_BY_HOD',
+                            action_note=reason,
+                            action_at=datetime.now(timezone.utc)
+                        )
+                        self.session.add(workflow_action)
             
             self.session.commit()
             logger.info(f"Syllabus HOD rejected: syllabus_id={syllabus_id}, role={role}, reason={reason[:50]}")
@@ -523,7 +529,7 @@ class SyllabusService:
             logger.exception(f"Failed to AA approve syllabus {syllabus_id}: {e}")
             raise
 
-    def aa_reject(self, syllabus_id: int, role: str, reason: str = None) -> Syllabus:
+    def aa_reject(self, syllabus_id: int, role: str, reason: str = None, user_id: int = None) -> Syllabus:
         """
         AA rejects syllabus (PENDING_APPROVAL -> DRAFT).
         Reason is required for rejection.
@@ -567,8 +573,17 @@ class SyllabusService:
                     version.workflow_status = self.DRAFT
                     self.session.flush()
                     
-                    # Log rejection reason (stub - can create ReviewComment later)
-                    logger.info(f"AA rejection reason for version {version.version_id}: {reason}")
+                    # Create workflow action record for audit trail
+                    if user_id:
+                        from infrastructure.models.workflow_action import WorkflowAction
+                        workflow_action = WorkflowAction(
+                            version_id=version.version_id,
+                            actor_user_id=user_id,
+                            action_type='REJECT_BY_AA',
+                            action_note=reason,
+                            action_at=datetime.now(timezone.utc)
+                        )
+                        self.session.add(workflow_action)
             
             self.session.commit()
             logger.info(f"Syllabus AA rejected: syllabus_id={syllabus_id}, role={role}, reason={reason[:50]}")
@@ -758,6 +773,51 @@ class SyllabusService:
     def list_syllabi(self) -> List[Syllabus]:
         """List all syllabi."""
         return self.repository.list()
+
+    def get_syllabus_feedback(self, syllabus_id: int) -> List[dict]:
+        """
+        Get all student feedback and rejection comments for a syllabus.
+        Used by lecturers to see why their syllabus was rejected or what students think.
+        """
+        from infrastructure.models.feedback import Feedback
+        from infrastructure.models.workflow_action import WorkflowAction
+        from infrastructure.models.syllabus_version import SyllabusVersion as SyllabusVersionModel
+        
+        # 1. Get student feedback
+        feedbacks = self.session.query(Feedback).filter_by(syllabus_id=syllabus_id).all()
+        feedback_list = []
+        for f in feedbacks:
+            feedback_list.append({
+                'type': 'STUDENT_FEEDBACK',
+                'author': f.author.full_name if f.author else "Student",
+                'content': f.content,
+                'rating': f.rating,
+                'created_at': f.created_at.isoformat(),
+                'version_no': f.version.version_no if f.version else None
+            })
+            
+        # 2. Get rejection comments from workflow actions
+        # We need to find all versions of this syllabus first
+        version_ids = [v.version_id for v in self.session.query(SyllabusVersionModel).filter_by(syllabus_id=syllabus_id).all()]
+        
+        if version_ids:
+            rejections = self.session.query(WorkflowAction).filter(
+                WorkflowAction.version_id.in_(version_ids),
+                WorkflowAction.action_type.in_(['REJECT_BY_HOD', 'REJECT_BY_AA', 'AA_REJECT', 'HOD_REJECT'])
+            ).all()
+            
+            for r in rejections:
+                feedback_list.append({
+                    'type': r.action_type,
+                    'author': r.actor.full_name if r.actor else "Reviewer",
+                    'content': r.action_note,
+                    'created_at': r.action_at.isoformat(),
+                    'version_no': r.version.version_no if r.version else None
+                })
+        
+        # Sort by date descending
+        feedback_list.sort(key=lambda x: x['created_at'], reverse=True)
+        return feedback_list
 
     def list_published(self) -> List[Syllabus]:
         """

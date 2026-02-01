@@ -106,7 +106,7 @@ Hệ thống đã hoàn thiện và sẵn sàng cho demo/production deployment:
    - **Delete** draft version (owner or ADMIN, DRAFT status only)
    - **Submit** for review: DRAFT → PENDING_REVIEW (LECTURER)
    - **HOD Review:** PENDING_REVIEW → PENDING_APPROVAL (approve) or → DRAFT (reject)
-   - **AA Approval:** PENDING_APPROVAL → APPROVED (approve) or → PENDING_REVIEW (reject)
+   - **AA Approval:** PENDING_APPROVAL → APPROVED (approve) or → DRAFT (reject)
    - **Publish:** APPROVED → PUBLISHED (PRINCIPAL/ADMIN only)
    - **Unpublish:** PUBLISHED → APPROVED (PRINCIPAL/ADMIN only)
    - **Rich Display:** Hiển thị tên Subject, Program, và Lecturer thay vì ID trong tất cả các danh sách và trang chi tiết.
@@ -275,9 +275,12 @@ CNPM_SMD/
 
 ```
 DRAFT → PENDING_REVIEW → PENDING_APPROVAL → APPROVED → PUBLISHED
-  ↑           ↓                  ↓             ↑  
-  └───────────┘                  └─────────────┘
-    (Reject)                       (Reject)
+  ↑           ↓                  ↓             ↑
+  └───────────┴──────────────────┘             │
+            (Reject)                           │
+                                               │
+  └────────────────────────────────────────────┘
+                (Unpublish)
 ```
 
 **Mô tả:**

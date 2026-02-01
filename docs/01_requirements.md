@@ -107,16 +107,52 @@
 - Student và Public có thể xem chi tiết đề cương đã PUBLISHED
 - Không thể xem workflow status hoặc internal information
 
-### 1.6. Admin Functions
+### 1.7. AI Features (Implemented)
 
-**FR6.1 - User Management:**
-- Admin có thể CRUD users
-- Admin có thể assign/remove roles
-- Admin có thể lock/unlock users
+**FR7.1 - AI Summary:**
+- Hệ thống hỗ trợ tự động tóm tắt nội dung đề cương bằng AI (OpenAI).
+- Cho phép người dùng yêu cầu tóm tắt và nhận kết quả sau khi xử lý (asynchronously).
 
-**FR6.2 - System Settings:**
-- Admin có thể quản lý system settings
-- Admin có thể quản lý publishing (unpublish, archive)
+**FR7.2 - AI Diff:**
+- Hệ thống hỗ trợ so sánh hai phiên bản đề cương và chỉ ra các điểm thay đổi chính bằng AI.
+- Hỗ trợ so sánh chéo giữa các phiên bản của các Syllabus khác nhau.
+
+**FR7.3 - CLO-PLO Mapping Suggestions:**
+- Hệ thống hỗ trợ gợi ý mapping giữa Course Learning Outcomes (CLO) và Program Learning Outcomes (PLO).
+
+**FR7.4 - AI Job Tracking:**
+- Hệ thống cung cấp khả năng theo dõi trạng thái của các tác vụ AI (PENDING, IN_PROGRESS, COMPLETED, FAILED).
+
+### 1.8. Chatbot (Implemented)
+
+**FR8.1 - Virtual Assistant:**
+- Hệ thống tích hợp Chatbot (OpenAI proxy) để hỗ trợ người dùng giải đáp thắc mắc về hệ thống và đề cương.
+- Hỗ trợ xem so sánh phiên bản ngay trong giao diện chat.
+
+### 1.10. Feedback & Rejection Visibility (Implemented)
+
+**FR10.1 - Rejection Reasons:**
+- Lecturer có thể xem lý do bị từ chối từ HOD và AA để thực hiện chỉnh sửa.
+
+**FR10.2 - Student Feedback:**
+- Lecturer có thể xem đánh giá và góp ý của sinh viên về đề cương đã xuất bản.
+
+### 1.9. Planned Features (Not Implemented)
+
+**FR9.1 - Email Notifications:**
+- ❌ Hệ thống chưa hỗ trợ gửi thông báo qua Email (SMTP). Hiện tại chỉ có thông báo in-app.
+
+**FR9.2 - Advanced Reporting & Analytics:**
+- ❌ Hệ thống chưa hỗ trợ các báo cáo thống kê nâng cao (đồ thị, phân tích xu hướng).
+
+**FR9.3 - Multi-language Support (i18n):**
+- ❌ Hệ thống hiện tại chỉ hỗ trợ một ngôn ngữ (Tiếng Việt/Tiếng Anh hỗn hợp).
+
+**FR9.4 - Advanced Search Filters:**
+- ❌ Hệ thống chưa hỗ trợ filter nâng cao theo ngày tháng, khoa, hoặc loại hình đào tạo. Chỉ hỗ trợ search theo từ khóa.
+
+**FR9.5 - Bulk Operations:**
+- ❌ Hệ thống chưa hỗ trợ duyệt hàng loạt (bulk approve) hoặc xuất bản hàng loạt (bulk publish).
 
 ---
 
