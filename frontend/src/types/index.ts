@@ -40,6 +40,19 @@ export interface Syllabus {
   program_name?: string
   owner_name?: string
   ai_summary?: AISummary | null
+  sections?: Array<{
+    section_id: number
+    section_key: string
+    title: string
+    content_text: string
+  }>
+  files?: Array<{
+    file_id: number
+    file_name: string
+    file_type: string
+    file_size: number
+    public_url?: string
+  }>
 }
 
 export interface Notification {

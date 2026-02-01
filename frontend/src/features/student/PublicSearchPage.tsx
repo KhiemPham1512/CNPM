@@ -7,7 +7,8 @@ import { StatusBadge } from '../../components/workflow/StatusBadge'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { Search, Hash, BookOpen, GraduationCap, Calendar, ArrowUpRight } from 'lucide-react'
+import { Search, Hash, BookOpen, GraduationCap, Calendar } from 'lucide-react'
+import { Button } from '../../components/ui/Button'
 
 export function PublicSearchPage() {
   const [filteredSyllabi, setFilteredSyllabi] = useState<Syllabus[]>([])
@@ -144,9 +145,9 @@ export function PublicSearchPage() {
                           <Calendar size={12} />
                           <span className="text-[10px] font-bold uppercase tracking-wider">{formatDate(syllabus.created_at)}</span>
                         </div>
-                        <span className="text-primary-700 text-xs font-bold flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          View Details <ArrowUpRight size={12} />
-                        </span>
+                        <Button variant="primary" className="h-8 px-4 text-[10px] font-bold uppercase tracking-widest rounded shadow-sm group-hover:bg-primary-900 transition-colors">
+                          Access Record
+                        </Button>
                       </div>
                     </div>
                   </Link>

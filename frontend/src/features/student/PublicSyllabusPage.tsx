@@ -7,7 +7,7 @@ import { StatusBadge } from '../../components/workflow/StatusBadge'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { useAuth } from '../../app/store/authContext'
-import { BookMarked, Info, MessageSquare, Sparkles, Map, BookOpen, User, Calendar, ShieldCheck } from 'lucide-react'
+import { BookMarked, Info, MessageSquare, Sparkles, BookOpen, User, Calendar, ShieldCheck, ArrowUpRight } from 'lucide-react'
 
 export function PublicSyllabusPage() {
   const { id } = useParams<{ id: string }>()
@@ -15,7 +15,6 @@ export function PublicSyllabusPage() {
   const { state } = useAuth()
   const [syllabus, setSyllabus] = useState<Syllabus | null>(null)
   const [loading, setLoading] = useState(true)
-  const isStudent = state.roles.includes('STUDENT')
   const isAuthenticated = !!state.user
 
   const [processing, setProcessing] = useState(false)
@@ -36,11 +35,12 @@ export function PublicSyllabusPage() {
   const loadSyllabus = async (syllabusId: number) => {
     try {
       const data = await publicService.getPublicSyllabus(syllabusId)
-      if (data && data.lifecycle_status === 'PUBLISHED') {
+      if (data) {
         setSyllabus(data)
       }
     } catch (err) {
       console.error('Failed to load syllabus:', err)
+      setError(err instanceof Error ? err.message : 'Academic record retrieval failed')
     } finally {
       setLoading(false)
     }
@@ -90,7 +90,12 @@ export function PublicSyllabusPage() {
         <div className="bg-white rounded border border-secondary-200 shadow-sm p-12 text-center max-w-md">
           <BookMarked size={48} className="mx-auto text-secondary-200 mb-6" />
           <h2 className="text-xl font-bold text-primary-900 tracking-tight mb-2">Record Restricted or Not Found</h2>
-          <p className="text-secondary-500 text-sm font-medium">This academic syllabus may not be published for public access or has been archived by the institution.</p>
+          <p className="text-secondary-500 text-sm font-medium mb-4">
+            {error || 'This academic syllabus may not be published for public access or has been archived by the institution.'}
+          </p>
+          <div className="text-[9px] text-secondary-300 font-mono bg-secondary-50 p-2 rounded border border-secondary-100 overflow-hidden text-left">
+            Diagnostic: ID={id} AUTH={isAuthenticated ? 'YES' : 'NO'} SYL={syllabus ? 'YES' : 'NO'} ERR={error || 'NONE'}
+          </div>
         </div>
       </div>
     )
@@ -170,19 +175,23 @@ export function PublicSyllabusPage() {
           </div>
 
           <div className="p-10 space-y-12">
-            {/* Student Interaction */}
-            {isStudent && (
-              <section className="space-y-4">
-                <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
-                  <MessageSquare size={14} /> Academic Participation
-                </h2>
-                <div className="flex flex-wrap gap-4">
-                  <Button variant="outline" className="flex items-center gap-2" onClick={() => setIsFeedbackModalOpen(true)}>
-                    Provide Scholarly Feedback
-                  </Button>
-                </div>
-              </section>
-            )}
+            {/* Interaction Section */}
+            <section className="space-y-4 pt-4 border-t border-secondary-100 flex flex-col items-center gap-6">
+              <div className="text-center">
+                <p className="text-xs font-bold text-secondary-500 mb-1">Notice any discrepancies in this record?</p>
+                <p className="text-[10px] text-secondary-400 uppercase tracking-widest font-bold">
+                  {isAuthenticated ? "Select 'Provide Feedback' below" : "Sign in to contribute formal feedback"}
+                </p>
+              </div>
+              <Button
+                variant={isAuthenticated ? "primary" : "outline"}
+                className="flex items-center gap-2 h-11 px-8 rounded-full shadow-sm"
+                onClick={() => isAuthenticated ? setIsFeedbackModalOpen(true) : navigate('/login')}
+              >
+                <MessageSquare size={16} />
+                {isAuthenticated ? "Provide Scholarly Feedback" : "Sign In to Provide Feedback"}
+              </Button>
+            </section>
 
             {/* AI Summary Section */}
             {syllabus.ai_summary && (
@@ -207,27 +216,70 @@ export function PublicSyllabusPage() {
               </section>
             )}
 
-            {/* Relationship Tree */}
-            <section className="space-y-6">
-              <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
-                <Map size={14} /> Curriculum Integration Map
-              </h2>
-              <div className="bg-secondary-50 border border-secondary-200 rounded p-10 text-center border-dashed">
-                <Map size={32} className="mx-auto text-secondary-300 mb-4" />
-                <p className="text-sm font-bold text-secondary-800">Visualizing Prerequisite Structure...</p>
-                <p className="text-xs text-secondary-500 mt-2 max-w-sm mx-auto">This interactive map showing subject dependencies and vertical integration is currently under institutional development.</p>
-              </div>
-            </section>
 
             {/* Syllabus Content */}
-            <section className="space-y-6">
+            <section className="space-y-10">
               <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
                 <BookOpen size={14} /> Formal Specification
               </h2>
-              <div className="prose prose-sm max-w-none text-secondary-700 bg-white border border-secondary-100 rounded p-10 shadow-inner min-h-[400px]">
-                <p className="italic text-secondary-400">Formal syllabus content records would be displayed here following digitization standards...</p>
-              </div>
+
+              {syllabus.sections && syllabus.sections.length > 0 ? (
+                <div className="space-y-12">
+                  {syllabus.sections.map((section) => (
+                    <div key={section.section_id} className="scroll-mt-24">
+                      <h3 className="text-lg font-bold text-primary-900 mb-4 flex items-center gap-3">
+                        <span className="w-1.5 h-6 bg-primary-600 rounded-full"></span>
+                        {section.title}
+                      </h3>
+                      <div className="prose prose-sm max-w-none text-secondary-700 bg-white border border-secondary-100 rounded-lg p-8 shadow-sm leading-relaxed">
+                        {section.content_text ? (
+                          <div className="whitespace-pre-wrap">{section.content_text}</div>
+                        ) : (
+                          <p className="italic text-secondary-400">No content provided for this section.</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="prose prose-sm max-w-none text-secondary-700 bg-white border border-secondary-100 rounded p-10 shadow-inner min-h-[200px] flex items-center justify-center">
+                  <p className="italic text-secondary-400">Formal syllabus content records are being digitized...</p>
+                </div>
+              )}
             </section>
+
+            {/* Attachments Section */}
+            {syllabus.files && syllabus.files.length > 0 && (
+              <section className="space-y-6">
+                <h2 className="text-xs font-bold text-secondary-400 uppercase tracking-widest flex items-center gap-2">
+                  <ShieldCheck size={14} /> Official Attachments
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {syllabus.files.map((file) => (
+                    <a
+                      key={file.file_id}
+                      href={file.public_url || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between p-4 bg-white border border-secondary-200 rounded-lg hover:border-primary-400 hover:shadow-md transition-all group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-secondary-50 rounded text-secondary-400 group-hover:text-primary-600 transition-colors">
+                          <BookMarked size={18} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-secondary-800 line-clamp-1">{file.file_name}</p>
+                          <p className="text-[10px] text-secondary-400 font-bold uppercase">
+                            {file.file_type.split('/')[1]?.toUpperCase() || 'FILE'} • {(file.file_size / 1024).toFixed(1)} KB
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowUpRight size={16} className="text-secondary-300 group-hover:text-primary-600" />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </div>
 

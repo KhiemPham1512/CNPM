@@ -131,30 +131,84 @@ def get_public_syllabus(syllabus_id: int) -> Tuple[Response, int]:
         syllabus = syllabus_service.get_by_id(syllabus_id)
         
         if not syllabus:
-            return not_found_response('Syllabus not found')
+            return not_found_response(f'Syllabus record #{syllabus_id} not found in repository')
         
         # Only allow viewing PUBLISHED syllabi
         if syllabus.lifecycle_status != 'PUBLISHED':
-            return not_found_response('Syllabus is not published')
+            return error_response(f'Syllabus #{syllabus_id} exists but status is {syllabus.lifecycle_status}, not PUBLISHED', 403)
         
         from api.schemas.syllabus import SyllabusResponseSchema
         response_schema = SyllabusResponseSchema()
         syllabus_data = response_schema.dump(syllabus)
         
-        # Add AI Summary placeholder if available
-        from infrastructure.models.ai_summary import AISummary
-        if syllabus.current_version_id:
-            ai_summary = db.query(AISummary).filter_by(
-                version_id=syllabus.current_version_id
-            ).first()
-            if ai_summary:
-                syllabus_data['ai_summary'] = {
-                    'summary_id': ai_summary.summary_id,
-                    'summary_text': ai_summary.summary_text,
-                    'generated_at': ai_summary.generated_at.isoformat() if ai_summary.generated_at else None,
-                }
-            else:
-                syllabus_data['ai_summary'] = None
+        # Add content and assets if available
+        try:
+            from infrastructure.models.ai_summary import AiSummary
+            from infrastructure.models.syllabus_section import SyllabusSection
+            from infrastructure.models.file_asset import FileAsset
+            
+            if syllabus.current_version_id:
+                # AI Summary
+                ai_summary = db.query(AiSummary).filter_by(
+                    version_id=syllabus.current_version_id
+                ).first()
+                if ai_summary:
+                    syllabus_data['ai_summary'] = {
+                        'summary_id': ai_summary.summary_id,
+                        'summary_text': ai_summary.summary_text,
+                        'generated_at': ai_summary.generated_at.isoformat() if ai_summary.generated_at else None,
+                    }
+                else:
+                    syllabus_data['ai_summary'] = None
+                
+                # Sections
+                sections = db.query(SyllabusSection).filter_by(
+                    version_id=syllabus.current_version_id
+                ).all()
+                syllabus_data['sections'] = [
+                    {
+                        'section_id': s.section_id,
+                        'section_key': s.section_key,
+                        'title': s.title,
+                        'content_text': s.content_text
+                    } for s in sections
+                ]
+                
+                # Files
+                from infrastructure.services.supabase_storage import get_supabase_storage_service
+                storage_service = None
+                try:
+                    storage_service = get_supabase_storage_service()
+                except Exception as storage_err:
+                    logger.warning(f"Supabase storage service not available for public URLs: {storage_err}")
+
+                files = db.query(FileAsset).filter_by(
+                    syllabus_version_id=syllabus.current_version_id
+                ).all()
+                
+                syllabus_data['files'] = []
+                for f in files:
+                    public_url = None
+                    if storage_service:
+                        try:
+                            # Generate a signed URL (24-hour expiry) for public viewing
+                            public_url = storage_service.get_signed_url(f.object_path, expires_in=86400)
+                        except Exception as e:
+                            logger.error(f"Failed to generate signed URL for file {f.file_id}: {e}")
+                    
+                    syllabus_data['files'].append({
+                        'file_id': f.file_id,
+                        'file_name': f.original_filename,
+                        'file_type': f.mime_type,
+                        'file_size': f.size_bytes,
+                        'public_url': public_url
+                    })
+        except Exception as inner_e:
+            logger.warning(f"Error loading extra assets for public syllabus {syllabus_id}: {inner_e}")
+            # Don't fail the whole request if just AI/files fail
+            syllabus_data['ai_summary'] = None
+            syllabus_data['sections'] = []
+            syllabus_data['files'] = []
         
         return success_response(data=syllabus_data, message='Published syllabus retrieved successfully')
     except Exception as e:
@@ -266,10 +320,9 @@ def subscribe_syllabus(syllabus_id: int) -> Tuple[Response, int]:
 
 @bp.route('/syllabi/<int:syllabus_id>/feedback', methods=['POST'])
 @token_required
-@role_required('STUDENT')
 def submit_feedback(syllabus_id: int) -> Tuple[Response, int]:
     """
-    Submit feedback for a syllabus (Student only - requires authentication)
+    Submit feedback for a syllabus (Requires authentication)
     ---
     post:
       summary: Submit feedback for a syllabus

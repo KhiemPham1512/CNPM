@@ -1,0 +1,27 @@
+{
+  "data": {
+    "ai_summary": null,
+    "created_at": "Thu, 29 Jan 2026 17:22:45 GMT",
+    "current_version_id": 2,
+    "files": [
+      {
+        "file_id": 4,
+        "file_name": "CTDLGT_02.pdf",
+        "file_size": 513687,
+        "file_type": "application/pdf",
+        "public_url": null
+      }
+    ],
+    "lifecycle_status": "PUBLISHED",
+    "owner_lecturer_id": 2,
+    "owner_name": "Dr. John Lecturer",
+    "program_id": 2,
+    "program_name": "Information Technology",
+    "sections": [],
+    "subject_id": 8,
+    "subject_name": "Data Structures and Algorithms",
+    "syllabus_id": 2
+  },
+  "message": "Published syllabus retrieved successfully",
+  "success": true
+}

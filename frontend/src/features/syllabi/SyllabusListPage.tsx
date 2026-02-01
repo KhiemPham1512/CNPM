@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { syllabusService } from '../../services/syllabusService'
 import { Syllabus } from '../../types'
 import { formatDate } from '../../utils/date'
@@ -13,6 +13,12 @@ import { Search, Filter, Hash, User as UserIcon, Calendar, BookOpen } from 'luci
 
 export function SyllabusListPage() {
   const { state } = useAuth()
+
+  // If user is a student, they should use the public search interface instead
+  if (state.roles.includes('STUDENT')) {
+    return <Navigate to="/public/search" replace />
+  }
+
   const [syllabi, setSyllabi] = useState<Syllabus[]>([])
   const [filteredSyllabi, setFilteredSyllabi] = useState<Syllabus[]>([])
   const [loading, setLoading] = useState(true)

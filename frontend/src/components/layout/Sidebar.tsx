@@ -6,7 +6,6 @@ import {
   BookOpen,
   Bell,
   Users,
-  Search,
   BookMarked,
   ChevronLeft
 } from 'lucide-react'
@@ -34,7 +33,13 @@ const menuItems: MenuItem[] = [
     label: 'Syllabi',
     path: '/app/syllabi',
     icon: BookOpen,
-    roles: ['ADMIN', 'LECTURER', 'HOD', 'AA', 'PRINCIPAL', 'STUDENT'],
+    roles: ['ADMIN', 'LECTURER', 'HOD', 'AA', 'PRINCIPAL'],
+  },
+  {
+    label: 'Syllabi',
+    path: '/public/search',
+    icon: BookOpen,
+    roles: ['STUDENT'],
   },
   {
     label: 'Notifications',
@@ -47,12 +52,6 @@ const menuItems: MenuItem[] = [
     path: '/app/admin/users',
     icon: Users,
     roles: ['ADMIN'],
-  },
-  {
-    label: 'Public Search',
-    path: '/public/search',
-    icon: Search,
-    roles: ['STUDENT'],
   },
 ]
 
