@@ -1,77 +1,90 @@
 # Frontend Design (React + TypeScript + Vite)
 
+**Last Updated:** 2026-02-01
+
 ## 1. Tổng quan
 
-Frontend SMD là SPA viết bằng **React 18 + TypeScript**, build bằng **Vite**.
+Frontend SMD là một Single Page Application (SPA) được phát triển bằng **React 18** và **TypeScript**, sử dụng **Vite** làm công cụ build. Giao diện được thiết kế theo phong cách "Academic Minimal Design", tập trung vào tính chuyên nghiệp và trải nghiệm người dùng tối ưu.
 
 - **Dev server**: `http://localhost:3000`
 - **Backend base URL**: `VITE_API_URL` (trong `frontend/.env`)
+- **Main Style**: TailwindCSS kết hợp với hệ thống Component UI tùy chỉnh.
 
 ---
 
-## 2. Cấu trúc thư mục
+## 2. Danh sách trang và Phân quyền (20 Pages)
 
-- `frontend/src/app/`: router + app shell
-- `frontend/src/features/`: pages theo module/role (admin, lecturer, hod, aa, principal, student)
-- `frontend/src/components/`: components tái sử dụng
-- `frontend/src/services/`: API client & service calls
-- `frontend/src/types/`: types/interfaces
-- `frontend/src/utils/`: helpers
+Hệ thống điều tuyến sử dụng `react-router-dom` v6 với các Route Guard để đảm bảo bảo mật.
 
----
+### 2.1. Nhóm Công khai (Public)
+| Route | Page | Truy cập |
+|-------|------|----------|
+| `/login` | LoginPage | Mọi người |
+| `/register` | RegisterPage | Mọi người |
+| `/public/search` | PublicSearchPage | Mọi người |
+| `/public/syllabi/:id` | PublicSyllabusPage | Mọi người |
 
-## 3. Giao tiếp API
+### 2.2. Nhóm Nội bộ (Authenticated)
+| Route | Page | Roles được phép |
+|-------|------|-----------------|
+| `/app/dashboard` | DashboardPage | Mọi authenticated user |
+| `/app/syllabi` | SyllabusListPage | Mọi authenticated user |
+| `/app/syllabi/new` | SyllabusCreatePage | LECTURER |
+| `/app/syllabi/:id` | SyllabusDetailPage | Mọi authenticated user |
+| `/app/syllabi/:id/edit` | SyllabusEditPage | LECTURER (Owner) |
+| `/app/syllabi/:id/compare` | SyllabusComparePage | Mọi authenticated user |
+| `/app/notifications` | NotificationCenterPage | Mọi authenticated user |
 
-- `services/apiClient.ts` dùng `VITE_API_URL` làm base URL
-- Request auth thường dùng JWT (Authorization header)
-
----
-
-## 4. File Attachments (Supabase via backend)
-
-- Frontend gọi backend:
-  - `GET /files/health` để biết storage enabled/configured
-  - `POST /files/upload`, `GET /files/version/<versionId>`, `GET /files/<id>/signed-url`, ...
-- Frontend **không** giữ Supabase service role key.
-- UI attachments:
-  - `VersionAttachments` hỗ trợ upload (drag&drop + browse), list, delete (chỉ Owner + DRAFT), download (signed URL)
-  - Khi storage disabled: hiển thị banner + link tới trang admin `System Settings` để bật `FILE_STORAGE_ENABLED`
-
----
-
-## 5. Error handling
-
-- Có `ErrorBoundary` để tránh crash trắng trang khi runtime error.
-
----
-
-## 5.1 Delete Draft (LECTURER owner only)
-
-- UI “Delete Draft” hiển thị ở `Syllabus Detail` khi:
-  - role có `LECTURER`
-  - user hiện tại là owner của syllabus
-  - status = `DRAFT`
-- Click → confirm modal “Delete draft?” (Cancel / Delete)
-- API:
-  - `DELETE /syllabi/:syllabusId/versions/:versionId` (xóa draft version hiện tại + cleanup attachments)
-- Sau khi xóa:
-  - redirect về danh sách syllabi
-  - hiển thị message “Draft deleted”
+### 2.3. Nhóm Quản trị & Phê duyệt (Role-specific)
+| Route | Page | Role bắt buộc |
+|-------|------|---------------|
+| `/app/admin/users` | UserManagementPage | ADMIN |
+| `/app/admin/system-settings` | SystemSettingsPage | ADMIN |
+| `/app/admin/publishing` | PublishingManagementPage | ADMIN |
+| `/app/hod/reviews` | HodReviewQueuePage | HOD |
+| `/app/hod/reviews/:id` | HodReviewDetailPage | HOD |
+| `/app/aa/reviews` | AaReviewQueuePage | AA |
+| `/app/aa/reviews/:id` | AaReviewDetailPage | AA |
+| `/app/principal/reviews` | PrincipalReviewQueuePage | PRINCIPAL |
+| `/app/principal/reviews/:id` | PrincipalReviewDetailPage | PRINCIPAL |
 
 ---
 
-## 6. Floating AI Assistant (Dual Mode)
+## 3. Quản lý Trạng thái (State Management)
 
-- Chatbot dạng floating widget (bottom-right) hiển thị trên toàn bộ authenticated pages (`/app/*`).
-- **Mode 1: Chat**
-  - Trò chuyện với OpenAI GPT-4o-mini qua proxy.
-- **Mode 2: Compare (New)**
-  - Giao diện so sánh 2 syllabus bất kỳ.
-  - Cho phép chọn độc lập Syllabus ID và Version cho cả vế "From" và "To".
-  - Hỗ trợ so sánh các phiên bản chưa xuất bản (`DRAFT`, `PENDING_REVIEW`) cho Lecturers/Admins.
-- UX:
-  - Nút tròn mở chat với hiệu ứng hover mượt mà.
-  - Panel chat hỗ trợ scroll-to-bottom tự động.
-  - Conversation giữ trong memory khi navigate trong app (mount ở `AppShell`).
-  - Tích hợp call API `/ai/diff` và hiển thị báo cáo so sánh ngay trong khung chat.
+- **AuthContext**: Quản lý thông tin user hiện tại, token và logic đăng nhập/đăng xuất.
+- **NotificationContext**: Quản lý danh sách thông báo in-app và trạng thái chưa đọc.
+- **Custom Hooks**: Sử dụng `useSyllabus`, `useFiles` để tách biệt logic gọi API và UI.
+
+---
+
+## 4. Xử lý File đính kèm
+
+- **Thành phần UI**: `VersionAttachments` component.
+- **Tính năng**:
+  - Hỗ trợ kéo thả (Drag & Drop) và chọn file từ máy tính.
+  - Hiển thị danh sách file kèm metadata (size, type, date).
+  - Tự động ẩn các nút Mutate (Delete, Replace) nếu Syllabus không ở trạng thái **DRAFT**.
+  - Tự động xử lý Signed URL để hiển thị/tải file an toàn.
+
+---
+
+## 5. Floating AI Assistant (Dual Mode)
+
+- Chatbot hỗ trợ người dùng 24/7, gắn cố định ở góc dưới bên phải màn hình.
+- **Mode 1: Chat Assistant**: Giải đáp thắc mắc về nội dung đề cương và quy trình hệ thống.
+- **Mode 2: Version Compare**: Công cụ so sánh trực quan giữa các phiên bản đề cương (Cross-Syllabus support).
+- **Tính năng đặc biệt**: Tích hợp hiển thị Diff report trực tiếp trong khung chat với định dạng markdown dễ đọc.
+
+---
+
+## 6. Feedback & Audit Trail
+
+- **Workflow Timeline**: Hiển thị quá trình luân chuyển đề cương qua các trạng thái.
+- **Rejection Visibility**: Lecturer có thể xem trực tiếp lý do từ chối (Comment của HOD/AA) ngay trên trang chi tiết để chỉnh sửa kịp thời.
+- **Student Insights**: Tích hợp hiển thị feedback từ sinh viên cho các bản đề cương đã xuất bản.
+
+---
+
+**Cấu trúc Frontend đảm bảo tính modular, dễ bảo trì và mở rộng.**
 

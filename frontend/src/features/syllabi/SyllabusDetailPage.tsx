@@ -13,6 +13,7 @@ import { Tabs } from '../../components/ui/Tabs'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { Select } from '../../components/ui/Select'
+import { Input } from '../../components/ui/Input'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -50,6 +51,21 @@ export function SyllabusDetailPage() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
   const [loadingDropdowns, setLoadingDropdowns] = useState(false)
+
+  // Rejection states
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectRole, setRejectRole] = useState<'HOD' | 'AA' | 'PRINCIPAL' | null>(null)
+  const [performingReject, setPerformingReject] = useState(false)
+
+  // Feedback/History states
+  const [feedback, setFeedback] = useState<Array<{
+    type: string
+    author: string
+    content: string
+    created_at: string
+    version_no: number | null
+  }>>([])
 
   const loadDropdownData = useCallback(async () => {
     try {
@@ -94,6 +110,10 @@ export function SyllabusDetailPage() {
       } else {
         setWorkflowInfo(null)
       }
+
+      // Load feedback
+      const feedbackData = await syllabusService.getFeedback(syllabusId)
+      setFeedback(feedbackData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load syllabus')
     } finally {
@@ -197,16 +217,8 @@ export function SyllabusDetailPage() {
           break
         }
         case 'reject1': {
-          // Reject requires reason - should use dedicated review page
-          // For now, use placeholder reason (this should be replaced with modal)
-          if (!id) return
-          const reject1Id = parseInt(id, 10)
-          if (isNaN(reject1Id)) {
-            setError('Invalid syllabus ID')
-            return
-          }
-          await syllabusService.hodReject(reject1Id, 'Rejected from detail page')
-          await loadSyllabus(reject1Id)
+          setRejectRole('HOD')
+          setIsRejectModalOpen(true)
           break
         }
         case 'approve2': {
@@ -221,16 +233,8 @@ export function SyllabusDetailPage() {
           break
         }
         case 'reject2': {
-          // Reject requires reason - should use dedicated review page
-          // For now, use placeholder reason (this should be replaced with modal)
-          if (!id) return
-          const reject2Id = parseInt(id, 10)
-          if (isNaN(reject2Id)) {
-            setError('Invalid syllabus ID')
-            return
-          }
-          await syllabusService.aaReject(reject2Id, 'Rejected from detail page')
-          await loadSyllabus(reject2Id)
+          setRejectRole('AA')
+          setIsRejectModalOpen(true)
           break
         }
         case 'publish': {
@@ -245,19 +249,43 @@ export function SyllabusDetailPage() {
           break
         }
         case 'unpublish': {
-          if (!id) return
-          const unpublishId = parseInt(id, 10)
-          if (isNaN(unpublishId)) {
-            setError('Invalid syllabus ID')
-            return
-          }
-          await syllabusService.unpublish(unpublishId)
-          await loadSyllabus(unpublishId)
+          setRejectRole('PRINCIPAL')
+          setIsRejectModalOpen(true)
           break
         }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed')
+    }
+  }
+
+  const handleConfirmReject = async () => {
+    if (!syllabus || !id || !rejectRole) return
+    const trimmedReason = rejectReason.trim()
+    if (!trimmedReason) {
+      alert('Please provide a rejection reason')
+      return
+    }
+
+    try {
+      setPerformingReject(true)
+      setError(null)
+      const syllabusId = parseInt(id, 10)
+      if (rejectRole === 'HOD') {
+        await syllabusService.hodReject(syllabusId, trimmedReason)
+      } else if (rejectRole === 'AA') {
+        await syllabusService.aaReject(syllabusId, trimmedReason)
+      } else if (rejectRole === 'PRINCIPAL') {
+        await syllabusService.unpublish(syllabusId, trimmedReason)
+      }
+      setIsRejectModalOpen(false)
+      setRejectReason('')
+      await loadSyllabus(syllabusId)
+      alert(`Action successfully completed by ${rejectRole}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reject syllabus')
+    } finally {
+      setPerformingReject(false)
     }
   }
 
@@ -396,6 +424,42 @@ export function SyllabusDetailPage() {
       ) : (
         <div className="text-center py-8 text-gray-500">
           <p>No version available. Please create a version first.</p>
+        </div>
+      ),
+    },
+    {
+      id: 'reviews',
+      label: 'Reviews & Feedback',
+      content: (
+        <div className="space-y-6">
+          <h3 className="text-lg font-semibold text-primary-900 border-b border-secondary-100 pb-3">Review History</h3>
+          {feedback.length > 0 ? (
+            <div className="space-y-4">
+              {feedback.map((item, idx) => (
+                <div key={idx} className={`p-5 rounded-md border shadow-sm ${item.type.includes('REJECT') ? 'bg-danger-50 border-danger-100' : 'bg-white border-secondary-100'
+                  }`}>
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${item.type.includes('REJECT') ? 'bg-danger-100 text-danger-700' : 'bg-primary-100 text-primary-700'
+                        }`}>
+                        {item.type.replace(/_/g, ' ')}
+                      </span>
+                      {item.version_no && (
+                        <span className="text-[10px] font-bold text-secondary-400 uppercase">Version {item.version_no}</span>
+                      )}
+                    </div>
+                    <span className="text-xs text-secondary-400 font-medium">{formatDateTime(item.created_at)}</span>
+                  </div>
+                  <p className="text-sm font-semibold text-primary-950 mb-1">{item.author}</p>
+                  <p className="text-sm text-secondary-700 leading-relaxed italic">"{item.content}"</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12 bg-secondary-50 rounded border border-dashed border-secondary-200">
+              <p className="text-secondary-400 text-sm font-medium italic">No review comments or feedback recorded for this institutional record.</p>
+            </div>
+          )}
         </div>
       ),
     },
@@ -599,6 +663,58 @@ export function SyllabusDetailPage() {
         <p className="text-gray-700">
           This will permanently remove the draft version and its attachments.
         </p>
+      </Modal>
+
+      {/* Reject Modal */}
+      <Modal
+        isOpen={isRejectModalOpen}
+        onClose={() => {
+          if (!performingReject) {
+            setIsRejectModalOpen(false)
+            setRejectReason('')
+          }
+        }}
+        title={rejectRole === 'PRINCIPAL' ? 'Unpublish Syllabus' : `Reject Syllabus as ${rejectRole}`}
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsRejectModalOpen(false)
+                setRejectReason('')
+              }}
+              disabled={performingReject}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={handleConfirmReject}
+              disabled={performingReject || !rejectReason.trim()}
+            >
+              {performingReject ? 'Rejecting...' : 'Confirm Rejection'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-secondary-600">
+            {rejectRole === 'PRINCIPAL'
+              ? 'Please provide a formal justification for unpublishing this academic syllabus. It will be returned to APPROVED status and removed from public view.'
+              : 'Please provide a formal justification for rejecting this academic syllabus. This reason will be recorded in the institutional history and sent to the author.'
+            }
+          </p>
+          <Input
+            label={rejectRole === 'PRINCIPAL' ? 'Unpublish Reason *' : 'Rejection Reason / Formal Comments *'}
+            placeholder={rejectRole === 'PRINCIPAL' ? 'Document the reasons for unpublishing...' : 'Document the reasons for rejection...'}
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            multiline
+            rows={4}
+            required
+            autoFocus
+          />
+        </div>
       </Modal>
     </div>
   )

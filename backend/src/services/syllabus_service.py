@@ -695,7 +695,7 @@ class SyllabusService:
             logger.exception(f"Failed to publish syllabus {syllabus_id}: {e}")
             raise
 
-    def unpublish(self, syllabus_id: int, role: str) -> Syllabus:
+    def unpublish(self, syllabus_id: int, role: str, reason: str = None, user_id: int = None) -> Syllabus:
         """Unpublish syllabus (PUBLISHED -> APPROVED). Transaction is managed by this service method."""
         if not self.session:
             raise ValueError("Database session is required for transaction management")
@@ -728,6 +728,18 @@ class SyllabusService:
                     version.workflow_status = self.APPROVED
                     version.published_at = None  # Clear published_at
                     self.session.flush()
+                    
+                    # Create workflow action record for audit trail if reason provided
+                    if user_id:
+                        from infrastructure.models.workflow_action import WorkflowAction
+                        workflow_action = WorkflowAction(
+                            version_id=version.version_id,
+                            actor_user_id=user_id,
+                            action_type='UNPUBLISHED',
+                            action_note=reason or f'Unpublished by {role}',
+                            action_at=datetime.now(timezone.utc)
+                        )
+                        self.session.add(workflow_action)
             
             self.session.commit()
             logger.info(f"Syllabus unpublished: syllabus_id={syllabus_id}, role={role}")
@@ -738,7 +750,7 @@ class SyllabusService:
                     user_id=syllabus.owner_lecturer_id,
                     type="WORKFLOW",
                     title="Syllabus unpublished",
-                    body=f"Syllabus {syllabus_id} has been unpublished.",
+                    body=f"Syllabus {syllabus_id} has been unpublished" + (f". Reason: {reason}" if reason else "."),
                     ref_entity="syllabus",
                     ref_id=str(syllabus_id),
                 ),

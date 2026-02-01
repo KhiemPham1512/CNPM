@@ -1,63 +1,41 @@
 # Testing & Verification
 
+**Last Updated:** 2026-02-01
+
 ## 1. Mục tiêu
 
-Tài liệu mô tả cách kiểm thử để demo ổn định (CNPM).
+Tài liệu này hướng dẫn cách thức kiểm thử hệ thống SMD để đảm bảo tính ổn định, bảo mật và thẩm mỹ (Premium UI/UX) cho bài tập lớn CNPM.
 
 ---
 
 ## 2. Manual test checklist (khuyến nghị)
 
-### 2.1. Lecturer
-- Login
-- Create draft
-- Edit draft
-- Delete draft (Owner + DRAFT only)
-  - Vào `Syllabus Detail` của draft → thấy nút **Delete Draft**
-  - Click → confirm modal “Delete draft?” → chọn Delete
-  - Verify redirect về danh sách syllabi và draft không còn tồn tại (GET `/syllabi/:id` trả 404 hoặc UI list không còn item)
-- Attachments (nếu Supabase enabled)
-  - Verify tab/section “Attachments” hiển thị ở `Syllabus Detail` và `Syllabus Edit`
-  - Owner + DRAFT + LECTURER: thấy UI upload (button + drag&drop), upload được `.pdf/.doc/.docx` <= 20MB
-  - Upload file sai định dạng hoặc > 20MB: thấy message lỗi thân thiện
-  - Delete attachment: chỉ hiện nút Delete khi Owner + DRAFT; delete xong list refresh
-  - Download attachment: mở signed URL (tab mới)
-  - Storage disabled: thấy banner “File storage is disabled” + hướng dẫn bật `FILE_STORAGE_ENABLED=true` trong `backend/.env` và restart backend
-- Submit for review
+### 2.1. LECTURER (Giảng viên)
+- **Workflow:** Tạo draft → Edit nội dung/Section → Upload/Rename/Replace files → AI Summary → Submit for review.
+- **Delete Draft:** Chỉ thấy nút Delete ở trang chi tiết của bản Draft do chính mình sở hữu. Xóa xong phải redirect về list.
+- **AI Features:** Sử dụng Chatbot Assistant (floating widget), tạo tóm tắt đề cương, và sử dụng gợi ý mapping CLO-PLO.
+- **Feedback:** Xem lý do bị reject từ HOD/AA ngay trong dashboard/detail.
 
-### 2.1.1. Floating AI Chatbox (authenticated)
-- Truy cập bất kỳ trang `/app/*` (vd: `/app/dashboard`)
-- Thấy nút chat tròn ở góc dưới phải
-- Click mở panel “SMD AI Assistant”
-- Gõ tin nhắn và Send → thấy “Thinking...” → nhận reply
-- Khi backend thiếu `OPENAI_API_KEY` (503): thấy message “AI unavailable…”
+### 2.2. HOD (Trưởng bộ môn)
+- **Review Queue:** Xem danh sách `PENDING_REVIEW` với đầy đủ tên môn học, giảng viên.
+- **Action:** Approve (chuyển sang AA) hoặc Reject (trả về LECTURER kèm lý do).
 
-### 2.1.2. AI Compare syllabus versions (Compare mode)
-- Mở 1 syllabus có **ít nhất 2 versions** (vd: vào trang `/app/syllabi/:id/compare`)
-- Click “Open AI Compare in chat” hoặc mở chatbox → chọn tab **Compare Versions**
-- Chọn `From` và `To` (khác nhau, `From` cũ hơn `To`)
-- Click **Compare**
-- Verify chat message “AI Version Diff Report” xuất hiện với nội dung diff
-- Nếu chọn version chưa `PUBLISHED` → thấy lỗi thân thiện (vd. `[MSG04] ... PUBLISHED ...`)
+### 2.3. AA (Phòng đào tạo)
+- **Review Queue:** Xem danh sách `PENDING_APPROVAL` (sau khi HOD đã duyệt).
+- **Action:** Approve (chuyển sang APPROVED) hoặc Reject (trả về DRAFT cho LECTURER kèm lý do).
 
-### 2.2. HoD
-- List pending review
-- Approve / Reject
+### 2.4. PRINCIPAL & ADMIN
+- **Publishing:** Xem danh sách `APPROVED` và thực hiện Publish để công khai lên trang chủ.
+- **System Settings:** (Admin only) Bật/Tắt File Storage, quản lý người dùng và phân quyền Roles.
 
-### 2.3. AA
-- List pending approval
-- Approve / Reject
+### 2.5. STUDENT & PUBLIC
+- **Search:** Tìm kiếm đề cương công khai (Subject code, name).
+- **View Detail:** Xem nội dung đầy đủ và tải file (signed URL). Không được phép xem bản draft (404).
+- **Interaction:** (Auth required) Đăng ký theo dõi (Subscribe) và gửi đánh giá (Feedback) cho đề cương.
 
-### 2.4. Admin / Principal
-- List approved
-- Publish / Unpublish
-
-### 2.5. Student / Public
-- Search published syllabi
-- View published detail
-- Verify không xem được unpublished (404)
-- Attachments (published)
-  - Student/Public chỉ xem/download được attachments của syllabus PUBLISHED (backend policy enforced)
+### 2.6. Thẩm mỹ & AI (Visual & Assistant)
+- **Aesthetics:** Kiểm tra hiệu ứng Hover, Glassmorphism, Micro-animations và Layout Academically Minimal.
+- **Chatbot Assistant:** Hoạt động ổn định trên mọi trang nội bộ, hỗ trợ Mode So sánh (Diff) giữa 2 phiên bản.
 
 ---
 
@@ -74,33 +52,41 @@ python -m unittest -q tests.test_ai_rbac
 
 ---
 
-## 4. Verification Scripts
+## 4. Verification Scripts (Categorized)
 
-Backend cung cấp các scripts trong `backend/src/scripts/` để hỗ trợ kiểm tra và setup hệ thống:
+Cung cấp các công cụ tự động tại `backend/src/scripts/` để kiểm tra nhanh hệ thống:
 
-- **`init_db.py`**: Khởi tạo cấu trúc database (tạo tables).
-- **`seed_demo.py`**: Tạo 6 tài khoản demo mặc định (admin, lecturer, hod, aa, principal, student).
-- **`seed_mvp.py`**: Tạo dữ liệu mẫu đầy đủ (Department, Program, Subject, Syllabus Draft) để test workflow.
+### 4.1. Setup & Reset
+- **`reset_db.py`**: Xóa sạch database và khởi tạo lại toàn bộ (Dành cho bản Clean install).
+- **`seed_mvp.py`**: Tạo đầy đủ Roles, Users demo và dữ liệu mẫu (Subject, Program, Syllabus).
+- **`apply_constraints.py`**: Bổ sung các Foreign Key constraints có thể bị thiếu khi chạy `create_all()`.
+
+### 4.2. Chẩn đoán & Kết nối
 - **`test_connection.py`**: Kiểm tra kết nối tới MSSQL Server.
-- **`db_diagnosis.py`**: Chẩn đoán tình trạng database và các bảng.
-- **`test_delete.py`**: Kiểm tra phân quyền xóa đề cương.
-- **`check_supabase.py`**: Kiểm tra kết nối và cấu hình Supabase Storage.
-- **`ai_worker.py`**: Worker xử lý các tác vụ AI (SUMMARY, DIFF, CLO-PLO) nếu chạy mode microservice.
+- **`db_diagnosis.py`**: Báo cáo chi tiết số lượng bảng và dữ liệu hiện có trong Database.
+- **`check_supabase.py`**: Kiểm tra cấu hình và kết nối tới Supabase Storage.
+
+### 4.3. Demo Integration (End-to-End)
+- **`demo_upload_attachment.sh` / `.ps1`**: Tự động hóa luồng: Login → Create Syllabus → Upload File → List Attachments.
 
 ---
 
-## 5. Curl demo (Delete Draft)
+## 5. Curl demo (Delete Draft) & API Verification
 
-Giả sử backend chạy tại `http://127.0.0.1:9999`.
+Yêu cầu cài đặt `jq` để parse JSON:
 
 ```bash
+# Verify Health Check (Database & Storage)
+curl -s http://localhost:9999/files/health | jq
+
+# Luồng xóa bản nháp (Draft Deletion)
 # 1) Login lecturer
-TOKEN="$(curl -sS -X POST http://127.0.0.1:9999/auth/login \
+TOKEN="$(curl -sS -X POST http://localhost:9999/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"lecturer","password":"lecturer123"}' | jq -r '.data.token')"
 
 # 2) Create draft
-CREATE="$(curl -sS -X POST http://127.0.0.1:9999/syllabi/ \
+CREATE="$(curl -sS -X POST http://localhost:9999/syllabi/ \
   -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"subject_id":1,"program_id":1}')"
@@ -108,9 +94,9 @@ SYLLABUS_ID="$(echo "$CREATE" | jq -r '.data.syllabus_id')"
 VERSION_ID="$(echo "$CREATE" | jq -r '.data.draft_version_id')"
 
 # 3) Delete draft version
-curl -sS -X DELETE "http://127.0.0.1:9999/syllabi/$SYLLABUS_ID/versions/$VERSION_ID" \
+curl -sS -X DELETE "http://localhost:9999/syllabi/$SYLLABUS_ID/versions/$VERSION_ID" \
   -H "Authorization: Bearer $TOKEN"
 
-# 4) Verify deleted
-curl -i -sS "http://127.0.0.1:9999/syllabi/$SYLLABUS_ID" -H "Authorization: Bearer $TOKEN"
+# 4) Verify deleted (Should return 404 or success message for version deletion)
+curl -i -sS "http://localhost:9999/syllabi/$SYLLABUS_ID" -H "Authorization: Bearer $TOKEN"
 ```

@@ -1,6 +1,6 @@
 # Quy trình Workflow - Hệ thống SMD
 
-**Last Updated:** 2026-01-30 (Synchronized with `SyllabusService.VALID_TRANSITIONS`)
+**Last Updated:** 2026-02-01 (Synchronized with `SyllabusService.VALID_TRANSITIONS`)
 
 ---
 
@@ -604,6 +604,6 @@ Danh sách các "comment" được sắp xếp theo thời gian mới nhất, ba
 
 ---
 
-**Workflow documentation synchronized with source code as of 2026-01-30.**
+**Workflow documentation synchronized with source code as of 2026-02-01.**
 
 **Source:** `backend/src/services/syllabus_service.py` → `VALID_TRANSITIONS`

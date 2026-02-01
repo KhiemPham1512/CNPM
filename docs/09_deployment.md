@@ -1,5 +1,7 @@
 # Triển khai & Deployment
 
+**Last Updated:** 2026-02-01
+
 ---
 
 ## 1. Prerequisites
@@ -69,21 +71,21 @@ pip install -r requirements.txt
 - pymssql 2.2+ (cho MSSQL)
 - supabase 2.0+ (cho file storage)
 
-### 2.3. Khởi động MSSQL Server (Docker)
+### 2.3. Khởi động MSSQL Server (Docker Compose)
+
+Khuyến khích sử dụng Docker Compose để quản lý database và các services phụ thuộc:
 
 ```powershell
-# Chạy MSSQL Server container
-docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=Aa@123456" -p 1433:1433 --name sql1 --hostname sql1 -d mcr.microsoft.com/mssql/server:2025-latest
+# Từ project root (E:\CNPM_SMD)
+docker-compose -f docker-compose-mssql.yml up -d
 ```
 
-Đợi 30-60 giây để SQL Server khởi động. Kiểm tra logs:
+Đợi 30-60 giây để SQL Server khởi động. Kiểm tra trạng thái:
 ```powershell
-docker logs sql1
+docker ps
 ```
 
-**Lưu ý:** Nếu container `sql1` đã tồn tại:
-- Sử dụng container hiện có: `docker start sql1`
-- Hoặc xóa và tạo mới: `docker rm -f sql1` rồi chạy lại lệnh trên
+Dữ liệu sẽ được lưu trữ bền vững (persistent) trong Docker volume `smd_mssql-data`.
 
 ### 2.4. Tạo file .env cho Backend
 

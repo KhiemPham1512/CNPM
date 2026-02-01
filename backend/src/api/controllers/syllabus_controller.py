@@ -1374,7 +1374,12 @@ def unpublish(syllabus_id: int) -> Tuple[Response, int]:
             role = ROLE_ADMIN
         else:
             role = user_roles[0] if user_roles else ROLE_ADMIN
-        syllabus = syllabus_service.unpublish(syllabus_id, role)
+
+        # Get unpublish reason from request body
+        data = request.get_json() or {}
+        reason = data.get('reason', '').strip()
+        
+        syllabus = syllabus_service.unpublish(syllabus_id, role, reason=reason, user_id=user_id)
         syllabus_data = response_schema.dump(syllabus)
         return success_response(data=syllabus_data, message='Syllabus unpublished successfully')
     except ValidationException as e:

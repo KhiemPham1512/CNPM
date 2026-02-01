@@ -1,5 +1,7 @@
 # Thiết kế Cơ sở Dữ liệu
 
+**Last Updated:** 2026-02-01
+
 ---
 
 ## 1. Database Overview
@@ -259,18 +261,35 @@ Hệ thống sử dụng **27 tables** để quản lý:
 
 ---
 
-### 2.6. Other Tables
+### 2.6. Complete Table List (27 Tables)
 
-- `syllabus_section`: Sections của đề cương
-- `clo`, `plo`: Learning outcomes
-- `clo_plo_map`: Mapping CLO-PLO
-- `assessment_item`: Assessment items
-- `subscription`: User subscriptions
-- `feedback`: User feedback
-- `notification`: Notifications
-- `ai_job`, `ai_summary`: AI-related (nếu có)
-- `audit_log`: Audit logs
-- `system_setting`: System settings
+1.  **`user`**: User accounts
+2.  **`role`**: System roles (ADMIN, LECTURER, etc.)
+3.  **`user_role`**: User-Role mapping
+4.  **`permission`**: System permissions
+5.  **`role_permission`**: Role-Permission mapping
+6.  **`department`**: Academic departments/faculties
+7.  **`subject`**: Course/Subject master data
+8.  **`program`**: Academic programs
+9.  **`subject_relation`**: Prerequisites/co-requisites between subjects
+10. **`syllabus`**: Syllabus master entity
+11. **`syllabus_version`**: Versions of a syllabus
+12. **`syllabus_section`**: Logical sections of a syllabus version
+13. **`clo`**: Course Learning Outcomes
+14. **`plo`**: Program Learning Outcomes
+15. **`clo_plo_map`**: Mapping between CLOs and PLOs
+16. **`assessment_item`**: Assessment methods and items
+17. **`file_asset`**: Metadata for files stored in Supabase
+18. **`workflow_action`**: History of workflow transitions (Audit trail)
+19. **`review_round`**: Definition of HOD/AA review phases
+20. **`review_comment`**: Reviewer feedback/comments
+21. **`subscription`**: Users following syllabus updates
+22. **`feedback`**: Student feedback on published syllabi
+23. **`notification`**: In-app notifications
+24. **`ai_job`**: Status tracking for async AI tasks
+25. **`ai_summary`**: Generated AI summaries
+26. **`audit_log`**: Generic system audit logs
+27. **`system_setting`**: Dynamic system configuration settings
 
 ---
 

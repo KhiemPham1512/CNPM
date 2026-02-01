@@ -1,6 +1,6 @@
 # AI Module - Hệ thống SMD
 
-**Last Updated:** 2026-01-30 (Synchronized with implemented code)
+**Last Updated:** 2026-02-01 (Synchronized with implemented code)
 
 **Source Code:** `backend/src/api/controllers/ai_controller.py`, `backend/src/api/controllers/chatbot_controller.py`
 
@@ -707,7 +707,7 @@ python -c "import os; print('OPENAI_API_KEY:', 'SET' if os.getenv('OPENAI_API_KE
 
 ---
 
-**AI Module documentation synchronized with source code as of 2026-01-30.**
+**AI Module documentation synchronized with source code as of 2026-02-01.**
 
 **Source Files:**
 - `backend/src/api/controllers/ai_controller.py` (AI features)

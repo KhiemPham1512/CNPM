@@ -2,7 +2,7 @@
 
 **Hệ thống Quản lý và Số hóa Đề cương Học phần (Syllabus Management & Digitization System)**
 
-**Last Updated:** 2026-01-30 (Synchronized with implemented code)
+**Last Updated:** 2026-02-01 (Synchronized with implemented code)
 
 ---
 
@@ -298,7 +298,7 @@ DRAFT → PENDING_REVIEW → PENDING_APPROVAL → APPROVED → PUBLISHED
 | PENDING_REVIEW | PENDING_APPROVAL | HOD | `POST /syllabi/{id}/hod-approve` |
 | PENDING_REVIEW | DRAFT | HOD | `POST /syllabi/{id}/hod-reject` |
 | PENDING_APPROVAL | APPROVED | AA | `POST /syllabi/{id}/aa-approve` |
-| PENDING_APPROVAL | PENDING_REVIEW | AA | `POST /syllabi/{id}/aa-reject` |
+| PENDING_APPROVAL | DRAFT | AA | `POST /syllabi/{id}/aa-reject` |
 | APPROVED | PUBLISHED | ADMIN, PRINCIPAL | `POST /syllabi/{id}/publish` |
 | PUBLISHED | APPROVED | ADMIN, PRINCIPAL | `POST /syllabi/{id}/unpublish` |
 
@@ -442,4 +442,4 @@ The following features are documented in some places but **NOT implemented in co
 
 **Hệ thống SMD đã hoàn thiện và sẵn sàng cho demo, đánh giá đồ án, và deployment.**
 
-**Documentation synchronized with source code as of 2026-01-30.**
+**Documentation synchronized with source code as of 2026-02-01.**

@@ -1,5 +1,7 @@
 # File Storage & Supabase Integration
 
+**Last Updated:** 2026-02-01
+
 ---
 
 ## 1. Overview

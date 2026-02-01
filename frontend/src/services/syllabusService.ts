@@ -95,8 +95,8 @@ class SyllabusService {
     return response.data
   }
 
-  async unpublish(id: number): Promise<Syllabus> {
-    const response = await apiClient.post<Syllabus>(`/syllabi/${id}/unpublish`)
+  async unpublish(id: number, reason?: string): Promise<Syllabus> {
+    const response = await apiClient.post<Syllabus>(`/syllabi/${id}/unpublish`, { reason })
     if (!response.success || !response.data) {
       throw new Error(response.message || 'Failed to unpublish')
     }
@@ -236,6 +236,23 @@ class SyllabusService {
       throw new Error(response.message || 'Failed to reject')
     }
     return response.data
+  }
+
+  async getFeedback(syllabusId: number): Promise<Array<{
+    type: string
+    author: string
+    content: string
+    created_at: string
+    version_no: number | null
+  }>> {
+    const response = await apiClient.get<Array<{
+      type: string
+      author: string
+      content: string
+      created_at: string
+      version_no: number | null
+    }>>(`/syllabi/${syllabusId}/feedback`)
+    return response.data || []
   }
 }
 

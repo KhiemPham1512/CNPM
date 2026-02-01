@@ -1,5 +1,7 @@
 # Kiến trúc Hệ thống
 
+**Last Updated:** 2026-02-01
+
 ---
 
 ## 1. Clean Architecture Overview
@@ -330,7 +332,7 @@ def get_supabase_storage_service() -> SupabaseStorageService:
 ```
 backend/src/
 ├── api/                    # API Layer
-│   ├── controllers/        # 8 controllers
+│   ├── controllers/        # 12 controllers
 │   ├── schemas/            # Marshmallow schemas
 │   ├── utils/              # authz.py, db.py
 │   ├── middleware.py
@@ -346,7 +348,7 @@ backend/src/
 │
 ├── infrastructure/         # Infrastructure Layer
 │   ├── databases/         # Database adapters
-│   ├── models/            # SQLAlchemy models (25+)
+│   ├── models/            # SQLAlchemy models (27+)
 │   ├── repositories/      # Repository implementations
 │   └── services/          # External services (Supabase)
 │

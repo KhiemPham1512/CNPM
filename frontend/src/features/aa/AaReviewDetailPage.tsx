@@ -52,6 +52,13 @@ export function AaReviewDetailPage() {
     steps: Array<{ code: string; label: string; order: number }>
     current_step_index: number
   } | null>(null)
+  const [feedback, setFeedback] = useState<Array<{
+    type: string
+    author: string
+    content: string
+    created_at: string
+    version_no: number | null
+  }>>([])
 
   // Approve/Reject modals
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false)
@@ -96,6 +103,10 @@ export function AaReviewDetailPage() {
           }
         }
       }
+
+      // Load feedback
+      const feedbackData = await syllabusService.getFeedback(id)
+      setFeedback(feedbackData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data')
     } finally {
@@ -295,6 +306,42 @@ export function AaReviewDetailPage() {
       ) : (
         <div className="text-center py-8 text-gray-500">
           <p>No version available.</p>
+        </div>
+      ),
+    },
+    {
+      id: 'reviews',
+      label: 'Review History',
+      content: (
+        <div className="space-y-6">
+          <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-100 pb-3">Historical Comments</h3>
+          {feedback.length > 0 ? (
+            <div className="space-y-4">
+              {feedback.map((item, idx) => (
+                <div key={idx} className={`p-4 rounded-lg border ${item.type.includes('REJECT') ? 'bg-red-50 border-red-100' : 'bg-white border-gray-100'
+                  }`}>
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${item.type.includes('REJECT') ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                        {item.type.replace(/_/g, ' ')}
+                      </span>
+                      {item.version_no && (
+                        <span className="text-[10px] font-bold text-gray-400 uppercase">Version {item.version_no}</span>
+                      )}
+                    </div>
+                    <span className="text-xs text-gray-400 font-medium">{formatDateTime(item.created_at)}</span>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900 mb-1">{item.author}</p>
+                  <p className="text-sm text-gray-600 leading-relaxed">"{item.content}"</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-10 bg-gray-50 rounded border border-dashed border-gray-200">
+              <p className="text-gray-400 text-sm font-medium italic">No previous comments or rejections for this syllabus.</p>
+            </div>
+          )}
         </div>
       ),
     },
